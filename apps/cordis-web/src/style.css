@@ -43,6 +43,11 @@ svg { flex-shrink: 0; }
 .topbar-meta { display: flex; align-items: center; gap: 7px; }
 .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .main-content { max-width: 1100px; margin: 0 auto; padding: 32px; }
+.simple-workbench { max-width: 900px; min-height: 100vh; }
+.simple-workbench .page-heading { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.simple-workbench .page-heading .muted { margin-top: 5px; }
+.plugin-summary { color: var(--muted); font-size: 11px; }
+.plugin-row-actions { display: flex; align-items: center; gap: 14px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
 h1 { font-size: 24px; font-weight: 600; line-height: 1.4; }
 .page-heading .muted { margin-top: 6px; }
