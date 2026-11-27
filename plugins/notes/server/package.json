@@ -1,0 +1,20 @@
+{
+  "name": "plugin-notes-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "pnpm --filter cordis-plugin-sdk build && tsc --noEmit -p tsconfig.json",
+    "build": "pnpm typecheck && pnpm --filter cordis-server plugin:server notes"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "cordis-plugin-sdk": "workspace:*",
+    "hono": "^4.12.31",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

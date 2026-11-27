@@ -1,0 +1,8 @@
+.pulse-summary {
+  align-items: baseline;
+}
+
+.pulse-summary-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.pulse-summary-metrics dt { color: #737b76; font-size: 11px; }
+.pulse-summary-metrics dd { margin: 2px 0 0; color: #343b36; font-size: 12px; }
+.pulse-summary-metrics .pulse-summary-ticks { font-weight: 600; font-variant-numeric: tabular-nums; }

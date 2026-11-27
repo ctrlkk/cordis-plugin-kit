@@ -1,0 +1,29 @@
+{
+  "name": "cordis-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/dev.ts",
+    "build": "tsx scripts/clean.ts && tsc -p tsconfig.build.json && tsx scripts/build-plugins.ts",
+    "plugin:build": "tsx scripts/build-plugins.ts",
+    "plugin:client": "tsx scripts/build-plugins.ts --part client",
+    "plugin:server": "tsx scripts/build-plugins.ts --part server",
+    "start": "node --enable-source-maps dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "cordis-plugin-sdk": "workspace:*",
+    "@hono/node-server": "^2.1.1",
+    "hono": "^4.12.31",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5"
+  }
+}
