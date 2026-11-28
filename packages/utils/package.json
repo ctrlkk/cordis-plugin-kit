@@ -1,0 +1,13 @@
+{
+  "name": "utils",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./abort": "./src/abort.ts",
+    "./websocket": "./src/websocket.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

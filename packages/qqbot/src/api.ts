@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { waitWithSignal } from "utils/abort";
 import type { QQBotCredentials, QQBotMessageResponse, QQBotReplyTarget } from "./protocol.ts";
 import { QQBotApiError } from "./protocol.ts";
 
@@ -248,7 +249,7 @@ export class QQBotHttpClient {
     retried = false,
   ): Promise<T> {
     throwIfAborted(signal);
-    const token = await waitForSignal(this.getAccessToken(), signal);
+    const token = await waitWithSignal(this.getAccessToken(), signal, abortReason);
     const response = await this.fetchWithTimeout(
       new URL(path, this.apiBaseUrl).toString(),
       {
@@ -351,29 +352,11 @@ function validateUploadParts(response: QQBotUploadPrepareResponse, fileSize: num
 
 function throwIfAborted(signal?: AbortSignal) {
   if (!signal?.aborted) return;
-  throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
+  throw abortReason(signal);
 }
 
-function waitForSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
-  throwIfAborted(signal);
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => {
-      signal.removeEventListener("abort", abort);
-      reject(signal.reason ?? new DOMException("The operation was aborted", "AbortError"));
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", abort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", abort);
-        reject(error);
-      },
-    );
-  });
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException("The operation was aborted", "AbortError");
 }
 
 function parseJson<T>(body: string, path: string): T {

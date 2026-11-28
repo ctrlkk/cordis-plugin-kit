@@ -1,3 +1,4 @@
+import { messageDataToString } from "utils/websocket";
 import { QQBotHttpClient, type QQBotHttpClientOptions } from "./api.ts";
 import {
   type QQBotCredentials,
@@ -367,11 +368,4 @@ function readString(value: unknown, key: string) {
 function readNumber(value: unknown, key: string) {
   if (!isRecord(value) || typeof value[key] !== "number") return undefined;
   return value[key];
-}
-
-async function messageDataToString(data: unknown) {
-  if (typeof data === "string") return data;
-  if (data instanceof ArrayBuffer) return new TextDecoder().decode(data);
-  if (data instanceof Blob) return await data.text();
-  return String(data);
 }
