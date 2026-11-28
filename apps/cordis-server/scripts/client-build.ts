@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { type BuildOptions, type BuildResult, build } from "esbuild";
-import { type ClientArtifact, clientArtifactFile } from "cordis-plugin-sdk/artifacts";
+import { type ClientArtifact, clientArtifactFile, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { sharedModuleNames } from "cordis-plugin-sdk/shared-modules";
 import { atomicWrite, buildErrorMessage, type PluginBuildOptions } from "./plugin-build.ts";
 
 export function clientBuildOptions(options: PluginBuildOptions): BuildOptions {
   return {
     absWorkingDir: resolve(options.clientDirectory),
-    entryPoints: ["./frontend.tsx"],
+    entryPoints: [`./${pluginFrontendSourceEntry}`],
     outfile: join(resolve(options.outDir), "public", "frontend.js"),
     write: false,
     logLevel: "silent",

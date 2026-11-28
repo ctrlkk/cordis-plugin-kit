@@ -1,5 +1,5 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { Note } from "../types.ts";
 
@@ -36,7 +36,7 @@ export function NotesPage({ apiBase }: SlotProps) {
     return () => controller.abort();
   }, [refresh]);
 
-  async function addNote(event: FormEvent<HTMLFormElement>) {
+  async function addNote(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!text.trim() || busy || loading) return;
     setBusy(true);

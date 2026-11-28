@@ -12,7 +12,7 @@ const backend = process.env.CORDIS_SERVER_URL ?? `http://127.0.0.1:${process.env
 const backendProxy = { target: backend, changeOrigin: false };
 const proxy = {
   "/api": backendProxy,
-  "/plugins": backendProxy,
+  "^/plugins/[^/]+/.+": backendProxy,
 };
 
 export default defineConfig({

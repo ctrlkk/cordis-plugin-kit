@@ -6,7 +6,12 @@ import { Context, type Fiber } from "@deepseek-ai/cordis";
 import { Hono } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { type ClientArtifact, clientArtifactFile, shellArtifactFile } from "cordis-plugin-sdk/artifacts";
+import {
+  type ClientArtifact,
+  clientArtifactFile,
+  pluginBackendSourceEntry,
+  shellArtifactFile,
+} from "cordis-plugin-sdk/artifacts";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import type { HostEvent, HostSnapshot, PluginInfo, PluginManifest } from "cordis-plugin-sdk/protocol";
 import type { HostOptions } from "./types.ts";
@@ -52,7 +57,7 @@ export async function createPluginHost(options: HostOptions) {
   let disposed = false;
   let shellRevision: string | undefined;
   let shellArtifactContent: string | undefined;
-  const backendEntry = options.source ? join("server", "backend.ts") : "backend.js";
+  const backendEntry = options.source ? join("server", pluginBackendSourceEntry) : "backend.js";
 
   function snapshot(): HostSnapshot {
     return { plugins: [...records.values()].map(info), events, shellRevision };
@@ -248,7 +253,9 @@ export async function createPluginHost(options: HostOptions) {
   }
 
   const app = new Hono();
-  app.get("/plugins/:id/*", async (c) => {
+  // /plugins/:id 是工作台页面；只有带子路径的 URL 才是插件资源。
+  const pluginResource = "/plugins/:id/:resource{.+}";
+  app.get(pluginResource, async (c) => {
     const id = c.req.param("id")!;
     const record = records.get(id);
     if (!record?.enabled || record.error) return c.notFound();
@@ -305,7 +312,7 @@ export async function createPluginHost(options: HostOptions) {
       throw error;
     }
   });
-  app.all("/plugins/*", (c) => c.notFound());
+  app.all(pluginResource, (c) => c.notFound());
   app.use("/api/*", async (c, next) => {
     const origin = c.req.header("Origin");
     if (origin && origin !== (publicUrl?.origin ?? new URL(c.req.url).origin)) {

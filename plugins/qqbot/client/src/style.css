@@ -1,0 +1,24 @@
+.qqbot-messages {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.qqbot-messages li {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.qqbot-messages p {
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+}
+
+.qqbot-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}

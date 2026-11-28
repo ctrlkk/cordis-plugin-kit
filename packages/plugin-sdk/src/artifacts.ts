@@ -7,3 +7,7 @@ export interface ClientArtifact {
 export const clientArtifactFile = "client.json";
 export const shellArtifactFile = "shell.json";
 export const sourcePluginEntryPrefix = "/@playground/plugins/";
+
+// 相对于插件的 server 和 client 包根目录。
+export const pluginBackendSourceEntry = "src/backend.ts";
+export const pluginFrontendSourceEntry = "src/frontend.tsx";

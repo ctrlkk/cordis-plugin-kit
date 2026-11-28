@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { pluginBackendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { type BuildOptions, type BuildResult, build, formatMessages } from "esbuild";
 
 export interface PluginSource {
@@ -60,15 +61,30 @@ export async function buildErrorMessage(result: BuildResult) {
   return (await formatMessages(result.errors, { kind: "error", color: false })).join("\n").trim();
 }
 
-export function backendBuildOptions(options: PluginBuildOptions): BuildOptions {
+export async function backendBuildOptions(options: PluginBuildOptions): Promise<BuildOptions> {
+  const serverDirectory = resolve(options.serverDirectory);
+  const manifest = await readFile(join(serverDirectory, "package.json"), "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return undefined;
+  });
+  const pkg = manifest === undefined ? undefined : JSON.parse(manifest) as {
+    dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+  };
+  // 后端产物由宿主加载，无法从插件源码目录解析 workspace 依赖，因此把它们打入产物。
+  const dependencies = Object.entries({ ...pkg?.dependencies, ...pkg?.optionalDependencies })
+    .filter(([, version]) => !version.startsWith("workspace:"))
+    .map(([name]) => name);
+  const external = [...Object.keys(pkg?.peerDependencies ?? {}), ...dependencies];
   return {
-    absWorkingDir: resolve(options.serverDirectory),
-    entryPoints: ["./backend.ts"],
+    absWorkingDir: serverDirectory,
+    entryPoints: [`./${pluginBackendSourceEntry}`],
     outfile: join(resolve(options.outDir), "backend.js"),
     bundle: true,
     platform: "node",
     format: "esm",
-    packages: "external",
+    ...(pkg ? { external } : { packages: "external" }),
     target: "node24",
     sourcemap: true,
     write: false,
@@ -86,7 +102,8 @@ export async function publishBackend(result: BuildResult) {
 }
 
 export async function buildPluginBackend(options: PluginBuildOptions) {
-  await publishBackend(await build(backendBuildOptions(options)));
+  const buildOptions = await backendBuildOptions(options);
+  await publishBackend(await build(buildOptions));
 }
 
 export async function publishPluginManifest(source: PluginSource, outDir: string) {

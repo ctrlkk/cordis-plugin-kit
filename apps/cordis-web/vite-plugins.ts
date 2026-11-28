@@ -1,4 +1,4 @@
-import { sourcePluginEntryPrefix } from "cordis-plugin-sdk/artifacts";
+import { pluginFrontendSourceEntry, sourcePluginEntryPrefix } from "cordis-plugin-sdk/artifacts";
 import { normalizePath, type Plugin } from "vite";
 
 const sourceEntry = new RegExp(`^${sourcePluginEntryPrefix}([a-z][a-z0-9-]*)\\.js$`);
@@ -21,7 +21,7 @@ export function sourcePlugins(pluginsDir: string): Plugin {
       if (!id.startsWith("\0")) return;
       const plugin = sourceEntry.exec(id.slice(1))?.[1];
       if (!plugin) return;
-      const frontend = JSON.stringify(`@plugins/${plugin}/client/frontend.tsx`);
+      const frontend = JSON.stringify(`@plugins/${plugin}/client/${pluginFrontendSourceEntry}`);
       // 先安装 HMR 边界，再按需执行插件。初次加载报错时，修复源码后也能重试。
       return `
         import { notifySourceUpdate } from "/runtime/source-loader.ts";

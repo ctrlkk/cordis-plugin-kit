@@ -1,0 +1,26 @@
+export interface QQBotConfigView {
+  enabled: boolean;
+  appId: string;
+  hasClientSecret: boolean;
+}
+
+export interface QQBotConfigInput {
+  enabled: boolean;
+  appId: string;
+  clientSecret: string;
+}
+
+export interface QQBotMessagePreview {
+  id: string;
+  sessionId: string;
+  content: string;
+  attachments: number;
+  receivedAt: string;
+}
+
+export interface QQBotSnapshot {
+  config: QQBotConfigView;
+  status: "disabled" | "connecting" | "connected" | "reconnecting" | "error";
+  error?: string;
+  messages: QQBotMessagePreview[];
+}

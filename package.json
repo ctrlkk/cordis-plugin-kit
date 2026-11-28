@@ -13,6 +13,6 @@
     "build:web": "pnpm --recursive --filter cordis-web... build",
     "build:server": "pnpm --recursive --filter cordis-server... build",
     "start": "pnpm --filter cordis-server start --web-dir ../cordis-web/dist",
-    "typecheck": "pnpm --filter cordis-plugin-sdk build && pnpm --filter cordis-web typecheck && pnpm --filter cordis-server typecheck && pnpm --workspace-concurrency 1 --filter \"./plugins/**\" typecheck"
+    "typecheck": "pnpm --filter cordis-plugin-sdk build && pnpm --filter @fatfish/qqbot typecheck && pnpm --filter cordis-web typecheck && pnpm --filter cordis-server typecheck && pnpm --workspace-concurrency 1 --filter \"./plugins/**\" typecheck"
   }
 }
