@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MESSAGE_DISPATCH_SERVICE, type MessageDispatch } from "@fatfish/message-dispatch";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
+import { createJsonConfig } from "json-config";
 import { z } from "zod";
 import type { QQBotConfigInput, QQBotSnapshot } from "../../shared/types.ts";
 import { createQQBotAdapter } from "./adapter.ts";
@@ -15,40 +14,23 @@ const configSchema = z.object({
   clientSecret: z.string().trim().max(512),
 });
 
-function readConfig(file: string): QQBotConfigInput {
-  try {
-    return configSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    return { enabled: false, appId: "", clientSecret: "" };
-  }
-}
-
-function writeConfig(file: string, config: QQBotConfigInput) {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
 export default {
   name: "qqbot",
   inject: ["webui"],
   apply(ctx, { id, dataDir }) {
-    const configFile = join(dataDir, "config.json");
-    let config = readConfig(configFile);
+    const config = createJsonConfig({
+      file: join(dataDir, "config.json"),
+      schema: configSchema,
+      defaults: { enabled: false, appId: "", clientSecret: "" },
+    });
     let disposed = false;
     const adapter = createQQBotAdapter();
     function applyConfig(next: QQBotConfigInput) {
-      if (next.enabled !== config.enabled || next.appId !== config.appId || next.clientSecret !== config.clientSecret) {
-        writeConfig(configFile, next);
-        config = next;
-        adapter.configure(config);
+      const current = config.get();
+      if (next.enabled !== current.enabled || next.appId !== current.appId || next.clientSecret !== current.clientSecret) {
+        adapter.configure(config.update(() => next));
       } else if (adapter.snapshot().status === "error") {
-        adapter.configure(config);
+        adapter.configure(current);
       }
     }
     const binding = createQQBotBinding(({ appId, appSecret }) => {
@@ -56,11 +38,14 @@ export default {
       if (!next.appId || !next.clientSecret) throw new Error("QQ Bot 绑定凭证不完整。");
       applyConfig(next);
     });
-    const snapshot = (): QQBotSnapshot => ({
-      config: { enabled: config.enabled, appId: config.appId, hasClientSecret: config.clientSecret !== "" },
-      binding: binding.snapshot(),
-      ...adapter.snapshot(),
-    });
+    const snapshot = (): QQBotSnapshot => {
+      const { enabled, appId, clientSecret } = config.get();
+      return {
+        config: { enabled, appId, hasClientSecret: clientSecret !== "" },
+        binding: binding.snapshot(),
+        ...adapter.snapshot(),
+      };
+    };
 
     const app = new Hono();
     app.use("*", async (c, next) => {
@@ -84,7 +69,8 @@ export default {
       if (disposed) return c.json({ error: "QQ Bot 插件正在停用。" }, 503);
 
       const next = result.data;
-      if (!next.clientSecret && next.appId === config.appId) next.clientSecret = config.clientSecret;
+      const current = config.get();
+      if (!next.clientSecret && next.appId === current.appId) next.clientSecret = current.clientSecret;
       if (next.enabled && (!next.appId || !next.clientSecret)) {
         return c.json({ error: "启用连接前，请填写 App ID 和 Client Secret。" }, 400);
       }
@@ -98,7 +84,7 @@ export default {
       dispatchContext.effect(() => adapter.attachDispatcher(dispatch));
     });
     ctx.effect(() => {
-      adapter.configure(config);
+      adapter.configure(config.get());
       return () => {
         disposed = true;
         binding.cancel();
