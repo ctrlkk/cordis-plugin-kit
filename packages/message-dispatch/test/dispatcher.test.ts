@@ -1,7 +1,19 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
 import { createMessageDispatcher, type AgentTurn, type InboundMessage } from "../src/index.ts";
+
+let dispatch: ReturnType<typeof createMessageDispatcher>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(0);
+  dispatch = createMessageDispatcher({ maxQueue: 3, debounceMs: 100 });
+});
+
+afterEach(() => {
+  dispatch.stop();
+  vi.useRealTimers();
+});
 
 function message(id: string, sessionId: string, triggersReply = true): InboundMessage {
   return {
@@ -17,10 +29,7 @@ function message(id: string, sessionId: string, triggersReply = true): InboundMe
   };
 }
 
-test("保留群聊上下文，按最新消息防抖，向最新触发消息回复", async (t) => {
-  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
-  const dispatch = createMessageDispatcher({ maxQueue: 3, debounceMs: 100 });
-  t.after(() => dispatch.stop());
+test("保留群聊上下文，按最新消息防抖，向最新触发消息回复", async () => {
   const signal = new AbortController().signal;
   const replies: string[] = [];
   function enqueue(id: string, triggersReply: boolean) {
@@ -32,33 +41,30 @@ test("保留群聊上下文，按最新消息防抖，向最新触发消息回�
     });
   }
 
-  assert.equal(enqueue("idle", true), "unavailable");
+  expect(enqueue("idle", true)).toBe("unavailable");
   dispatch.registerRunner(async (turn) => {
     await turn.reply(turn.messages.map((item) => item.text).join(","));
   });
   enqueue("oldest", false);
   enqueue("context", false);
-  t.mock.timers.tick(100);
-  assert.equal(dispatch.snapshot().queuedMessages, 2);
-  assert.deepEqual(replies, []);
+  vi.advanceTimersByTime(100);
+  expect(dispatch.snapshot().queuedMessages).toBe(2);
+  expect(replies).toEqual([]);
 
   enqueue("trigger", true);
-  t.mock.timers.tick(70);
+  vi.advanceTimersByTime(70);
   enqueue("latest", false);
-  t.mock.timers.tick(30);
-  assert.deepEqual(replies, []);
-  t.mock.timers.tick(70);
+  vi.advanceTimersByTime(30);
+  expect(replies).toEqual([]);
+  vi.advanceTimersByTime(70);
   await setImmediate();
 
-  assert.deepEqual(replies, ["trigger:context,trigger,latest"]);
-  assert.equal(dispatch.snapshot().queuedMessages, 0);
-  assert.equal(dispatch.snapshot().runningSessions, 0);
+  expect(replies).toEqual(["trigger:context,trigger,latest"]);
+  expect(dispatch.snapshot().queuedMessages).toBe(0);
+  expect(dispatch.snapshot().runningSessions).toBe(0);
 });
 
-test("同会话串行，不同会话并行，换执行器时取消旧批次", async (t) => {
-  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
-  const dispatch = createMessageDispatcher({ maxQueue: 3, debounceMs: 100 });
-  t.after(() => dispatch.stop());
+test("同会话串行，不同会话并行，换执行器时取消旧批次", async () => {
   const firstTurn = Promise.withResolvers<void>();
   const calls: AgentTurn[] = [];
   const controller = new AbortController();
@@ -75,38 +81,37 @@ test("同会话串行，不同会话并行，换执行器时取消旧批次", as
   });
 
   dispatch.enqueue(message("a1", "a"), delivery);
-  t.mock.timers.tick(100);
+  vi.advanceTimersByTime(100);
   dispatch.enqueue(message("a2", "a"), delivery);
   dispatch.enqueue(message("b1", "b"), delivery);
-  t.mock.timers.tick(100);
+  vi.advanceTimersByTime(100);
   await setImmediate();
-  assert.deepEqual(calls.map((turn) => turn.messages[0]?.id), ["a1", "b1"]);
-  assert.equal(dispatch.snapshot().queuedMessages, 1);
+  expect(calls.map((turn) => turn.messages[0]?.id)).toEqual(["a1", "b1"]);
+  expect(dispatch.snapshot().queuedMessages).toBe(1);
 
   unregister();
-  assert.equal(calls[0]?.signal.aborted, true);
-  await assert.rejects(() => calls[0]!.reply("已取消"));
-  assert.equal(dispatch.snapshot().queuedMessages, 0);
+  const canceled = calls[0];
+  assert.isDefined(canceled);
+  expect(canceled.signal.aborted).toBe(true);
+  await expect(canceled.reply("已取消")).rejects.toThrow();
+  expect(dispatch.snapshot().queuedMessages).toBe(0);
   dispatch.registerRunner(async (turn) => {
     calls.push(turn);
     await turn.reply("新执行器");
   });
   dispatch.enqueue(message("a3", "a"), delivery);
-  t.mock.timers.tick(100);
-  assert.equal(calls.length, 2);
+  vi.advanceTimersByTime(100);
+  expect(calls).toHaveLength(2);
 
   firstTurn.resolve();
   await setImmediate();
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await setImmediate();
-  assert.deepEqual(calls.map((turn) => turn.messages[0]?.id), ["a1", "b1", "a3"]);
-  assert.deepEqual(deliveries, ["新执行器"]);
+  expect(calls.map((turn) => turn.messages[0]?.id)).toEqual(["a1", "b1", "a3"]);
+  expect(deliveries).toEqual(["新执行器"]);
 });
 
-test("渠道停用时移除未触发的消息并取消执行中的回复", async (t) => {
-  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
-  const dispatch = createMessageDispatcher({ maxQueue: 3, debounceMs: 100 });
-  t.after(() => dispatch.stop());
+test("渠道停用时移除未触发的消息并取消执行中的回复", async () => {
   const channel = new AbortController();
   let active: AgentTurn | undefined;
   dispatch.registerRunner(async (turn) => {
@@ -116,16 +121,16 @@ test("渠道停用时移除未触发的消息并取消执行中的回复", async
   const delivery = { signal: channel.signal, async reply() { assert.fail("已停用的渠道不应收到回复"); } };
   dispatch.enqueue(message("context", "idle", false), delivery);
   dispatch.enqueue(message("trigger", "active"), delivery);
-  t.mock.timers.tick(100);
-  assert.equal(dispatch.snapshot().queuedMessages, 1);
-  assert.equal(dispatch.snapshot().runningSessions, 1);
+  vi.advanceTimersByTime(100);
+  expect(dispatch.snapshot().queuedMessages).toBe(1);
+  expect(dispatch.snapshot().runningSessions).toBe(1);
 
   channel.abort();
   const canceled = active;
-  assert(canceled);
-  assert.equal(canceled.signal.aborted, true);
-  await assert.rejects(() => canceled.reply("已取消"));
+  assert.isDefined(canceled);
+  expect(canceled.signal.aborted).toBe(true);
+  await expect(canceled.reply("已取消")).rejects.toThrow();
   await setImmediate();
-  assert.equal(dispatch.snapshot().queuedMessages, 0);
-  assert.equal(dispatch.snapshot().runningSessions, 0);
+  expect(dispatch.snapshot().queuedMessages).toBe(0);
+  expect(dispatch.snapshot().runningSessions).toBe(0);
 });

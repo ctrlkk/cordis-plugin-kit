@@ -1,15 +1,12 @@
 {
+  "extends": "../../tsconfig/base.json",
   "compilerOptions": {
-    "target": "ES2024",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
     "declaration": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
     "rootDir": "src",
     "outDir": "dist"
   },

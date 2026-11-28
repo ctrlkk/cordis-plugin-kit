@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.22.0"
   },
   "scripts": {
     "dev": "pnpm --filter cordis-plugin-sdk build && pnpm --parallel --filter cordis-web --filter cordis-server run dev",
@@ -13,6 +13,13 @@
     "build:web": "pnpm --recursive --filter cordis-web... build",
     "build:server": "pnpm --recursive --filter cordis-server... build",
     "start": "pnpm --filter cordis-server start --web-dir ../cordis-web/dist",
+    "test": "vitest run",
     "typecheck": "pnpm --filter cordis-plugin-sdk build && pnpm --filter \"./packages/**\" run --if-present typecheck && pnpm --filter cordis-web typecheck && pnpm --filter cordis-server typecheck && pnpm --workspace-concurrency 1 --filter \"./plugins/**\" typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

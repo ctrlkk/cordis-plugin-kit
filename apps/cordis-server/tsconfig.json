@@ -1,19 +1,9 @@
 {
+  "extends": "../../tsconfig/node.json",
   "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "noEmit": false,
     "rewriteRelativeImportExtensions": true,
-    "allowImportingTsExtensions": true,
-    "lib": ["ES2024"],
-    "types": ["node"],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": false,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
     "sourceMap": true,
     "rootDir": ".",
     "outDir": "dist"
