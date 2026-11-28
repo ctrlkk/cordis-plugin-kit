@@ -18,8 +18,14 @@ export interface QQBotMessagePreview {
   receivedAt: string;
 }
 
+export type QQBotBindingStatus =
+  | { status: "idle" | "creating" | "bound" | "expired" }
+  | { status: "waiting"; url: string }
+  | { status: "error"; error: string };
+
 export interface QQBotSnapshot {
   config: QQBotConfigView;
+  binding: QQBotBindingStatus;
   status: "disabled" | "connecting" | "connected" | "reconnecting" | "error";
   dispatchStatus: "detached" | "waiting-agent" | "ready";
   error?: string;

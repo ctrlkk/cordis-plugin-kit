@@ -1,3 +1,27 @@
+.qqbot-binding {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qqbot-binding .section-heading {
+  margin-bottom: 0;
+}
+
+.qqbot-binding-code {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.qqbot-binding-code svg {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
 .qqbot-messages {
   margin: 16px 0 0;
   padding: 0;

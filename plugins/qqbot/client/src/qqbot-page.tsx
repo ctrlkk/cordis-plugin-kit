@@ -1,6 +1,7 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import { useEffect, useState, type SubmitEvent } from "react";
 import type { QQBotConfigInput, QQBotSnapshot } from "../../shared/types.ts";
+import { QQBotBinding } from "./qqbot-binding.tsx";
 
 const statusLabels: Record<QQBotSnapshot["status"], string> = {
   disabled: "未启用",
@@ -28,6 +29,7 @@ export function QQBotPage({ apiBase }: SlotProps) {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [bindingError, setBindingError] = useState("");
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -82,9 +84,25 @@ export function QQBotPage({ apiBase }: SlotProps) {
       });
       setSnapshot(await readSnapshot(response));
       setDraft(undefined);
+      setBindingError("");
       setSaved(true);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "保存 QQ Bot 配置失败。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeBinding(method: "POST" | "DELETE") {
+    if (!snapshot || busy) return;
+    setBusy(true);
+    setBindingError("");
+    setSaved(false);
+    try {
+      const response = await fetch(`${apiBase}/binding`, { method });
+      setSnapshot(await readSnapshot(response));
+    } catch (error) {
+      setBindingError(error instanceof Error ? error.message : "无法操作 QQ Bot 扫码绑定。");
     } finally {
       setBusy(false);
     }
@@ -98,7 +116,16 @@ export function QQBotPage({ apiBase }: SlotProps) {
       </div>
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {snapshot?.error && <p className="error" role="alert">{snapshot.error}</p>}
+      <QQBotBinding
+        binding={snapshot?.binding}
+        hasCredentials={snapshot?.config.hasClientSecret ?? false}
+        busy={busy}
+        actionError={bindingError}
+        onStart={() => void changeBinding("POST")}
+        onCancel={() => void changeBinding("DELETE")}
+      />
       <form onSubmit={save} autoComplete="off">
+        <div className="section-heading"><h2>手动填写凭证</h2></div>
         <label className="field">
           <span>App ID</span>
           <input

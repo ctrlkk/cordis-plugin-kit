@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { QQBotConfigInput, QQBotSnapshot } from "../../shared/types.ts";
 import { createQQBotAdapter } from "./adapter.ts";
+import { createQQBotBinding } from "./binding.ts";
 
 const configSchema = z.object({
   enabled: z.boolean(),
@@ -41,8 +42,23 @@ export default {
     let config = readConfig(configFile);
     let disposed = false;
     const adapter = createQQBotAdapter();
+    function applyConfig(next: QQBotConfigInput) {
+      if (next.enabled !== config.enabled || next.appId !== config.appId || next.clientSecret !== config.clientSecret) {
+        writeConfig(configFile, next);
+        config = next;
+        adapter.configure(config);
+      } else if (adapter.snapshot().status === "error") {
+        adapter.configure(config);
+      }
+    }
+    const binding = createQQBotBinding(({ appId, appSecret }) => {
+      const next = configSchema.parse({ enabled: true, appId, clientSecret: appSecret });
+      if (!next.appId || !next.clientSecret) throw new Error("QQ Bot 绑定凭证不完整。");
+      applyConfig(next);
+    });
     const snapshot = (): QQBotSnapshot => ({
       config: { enabled: config.enabled, appId: config.appId, hasClientSecret: config.clientSecret !== "" },
+      binding: binding.snapshot(),
       ...adapter.snapshot(),
     });
 
@@ -52,6 +68,16 @@ export default {
       await next();
     });
     app.get("/", (c) => c.json(snapshot()));
+    app.post("/binding", (c) => {
+      if (disposed) return c.json({ error: "QQ Bot 插件正在停用。" }, 503);
+      binding.start();
+      return c.json(snapshot());
+    });
+    app.delete("/binding", (c) => {
+      if (disposed) return c.json({ error: "QQ Bot 插件正在停用。" }, 503);
+      binding.cancel();
+      return c.json(snapshot());
+    });
     app.put("/config", async (c) => {
       const result = configSchema.safeParse(await c.req.json().catch(() => null));
       if (!result.success) return c.json({ error: "请提交有效的 QQ Bot 配置。" }, 400);
@@ -62,13 +88,8 @@ export default {
       if (next.enabled && (!next.appId || !next.clientSecret)) {
         return c.json({ error: "启用连接前，请填写 App ID 和 Client Secret。" }, 400);
       }
-      if (next.enabled !== config.enabled || next.appId !== config.appId || next.clientSecret !== config.clientSecret) {
-        writeConfig(configFile, next);
-        config = next;
-        adapter.configure(config);
-      } else if (adapter.snapshot().status === "error") {
-        adapter.configure(config);
-      }
+      applyConfig(next);
+      binding.cancel();
       return c.json(snapshot());
     });
     ctx.effect(() => ctx.webui.register(id, app));
@@ -80,6 +101,7 @@ export default {
       adapter.configure(config);
       return () => {
         disposed = true;
+        binding.cancel();
         adapter.stop();
       };
     });
