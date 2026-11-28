@@ -1,0 +1,17 @@
+{
+  "name": "plugin-logging-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "pnpm --filter cordis-plugin-sdk build && tsc --noEmit -p tsconfig.json",
+    "build": "pnpm typecheck && pnpm --filter cordis-server plugin:client logging"
+  },
+  "dependencies": {
+    "cordis-plugin-sdk": "workspace:*",
+    "react": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17"
+  }
+}

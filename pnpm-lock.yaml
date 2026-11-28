@@ -184,6 +184,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
         version: 4.1.0
+      '@deepseek-ai/cordis-plugin-logger-console':
+        specifier: 1.1.0
+        version: 1.1.0(@deepseek-ai/cordis@4.1.0)
       '@hono/node-server':
         specifier: ^2.1.1
         version: 2.1.9(hono@4.13.19)
@@ -231,8 +234,6 @@ importers:
 
   packages/json-config: {}
 
-  packages/message-dispatch: {}
-
   packages/onebot:
     dependencies:
       utils:
@@ -277,14 +278,11 @@ importers:
 
   packages/weixin: {}
 
-  plugins/message-dispatch/client:
+  plugins/logging/client:
     dependencies:
       cordis-plugin-sdk:
         specifier: workspace:*
         version: link:../../../packages/plugin-sdk
-      message-dispatch:
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
       react:
         specifier: ^19.2.8
         version: 19.3.1
@@ -293,7 +291,7 @@ importers:
         specifier: ^19.2.17
         version: 19.3.0
 
-  plugins/message-dispatch/server:
+  plugins/logging/server:
     dependencies:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
@@ -304,12 +302,6 @@ importers:
       hono:
         specifier: ^4.12.31
         version: 4.13.19
-      json-config:
-        specifier: workspace:*
-        version: link:../../../packages/json-config
-      message-dispatch:
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -367,47 +359,12 @@ importers:
         specifier: ^4.12.31
         version: 4.13.19
 
-  plugins/qqbot/client:
-    dependencies:
-      cordis-plugin-sdk:
-        specifier: workspace:*
-        version: link:../../../packages/plugin-sdk
-      qrcode.react:
-        specifier: ^4.2.0
-        version: 4.2.0(react@19.3.1)
-      react:
-        specifier: ^19.2.8
-        version: 19.3.1
-    devDependencies:
-      '@types/react':
-        specifier: ^19.2.17
-        version: 19.3.0
-
-  plugins/qqbot/server:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 4.1.0
-        version: 4.1.0
-      cordis-plugin-sdk:
-        specifier: workspace:*
-        version: link:../../../packages/plugin-sdk
-      hono:
-        specifier: ^4.12.31
-        version: 4.13.19
-      json-config:
-        specifier: workspace:*
-        version: link:../../../packages/json-config
-      message-dispatch:
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
-      qqbot:
-        specifier: workspace:*
-        version: link:../../../packages/qqbot
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
 packages:
+
+  '@deepseek-ai/cordis-plugin-logger-console@1.1.0':
+    resolution: {integrity: sha512-i8GDTubXdnSQTDmqo5YpIi9pBj+aNA81z3S/VDGTiZFqpegYDg9+VZCbhmHN/TdzkLwZihsiE6Suqm5qONIzNg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.1.0
 
   '@deepseek-ai/cordis@4.1.0':
     resolution: {integrity: sha512-CJrjNyBkKn1SfvBQUcgFYKFnLjS+uKrhdMsbHU60xabvi12d+xQ+IQSNlME5Z+B+4Zi6n4BDknKY94tEPeo47w==}
@@ -423,6 +380,9 @@ packages:
 
   '@deepseek-ai/cosmokit@1.9.0':
     resolution: {integrity: sha512-5O1S53mZiJyZYcvxxD0Qv1EY7qFPSxbGyD8CbVK6gw7W9FvcXZj2YIX1ZkOqyQQ3Xt2rFkZDHJv0+V3Zmmp8CA==}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    resolution: {integrity: sha512-bDXoYQa7ghAhmdYD5VPlzKxEzJV/aKkz5l4V5h1u06z8GAPN1ROewSjvR9WiXhpa52E9fng8lpH5QdCRIQgnyQ==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -1043,11 +1003,6 @@ packages:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
 
-  qrcode.react@4.2.0:
-    resolution: {integrity: sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA==}
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
@@ -1071,6 +1026,10 @@ packages:
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
+
+  supports-color@9.4.0:
+    resolution: {integrity: sha512-VL+lNrEoIXww1coLPOmiEmK/0sGigko5COxI09KzHc2VJXJsQ37UaQ+8quuxjDeA7+KnLGTWRyOXSLLR2Wb4jw==}
+    engines: {node: '>=12'}
 
   tar@7.5.23:
     resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
@@ -1202,12 +1161,24 @@ packages:
 
 snapshots:
 
+  '@deepseek-ai/cordis-plugin-logger-console@1.1.0(@deepseek-ai/cordis@4.1.0)':
+    dependencies:
+      '@deepseek-ai/cordis': 4.1.0
+      '@deepseek-ai/cosmokit': 1.9.0
+      '@deepseek-ai/schemastery': 3.19.0
+      supports-color: 9.4.0
+
   '@deepseek-ai/cordis@4.1.0':
     dependencies:
       '@deepseek-ai/cosmokit': 1.9.0
       '@standard-schema/spec': 1.1.0
 
   '@deepseek-ai/cosmokit@1.9.0': {}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    dependencies:
+      '@deepseek-ai/cosmokit': 1.9.0
+      '@standard-schema/spec': 1.1.0
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
@@ -1613,10 +1584,6 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.3
 
-  qrcode.react@4.2.0(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-
   react-dom@19.3.1(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -1651,6 +1618,8 @@ snapshots:
   source-map-js@1.2.3: {}
 
   std-env@4.3.0: {}
+
+  supports-color@9.4.0: {}
 
   tar@7.5.23:
     dependencies:

@@ -43,6 +43,7 @@ try {
   serve(
     {
       app: host.app,
+      logger: host.logger,
       async dispose() {
         try {
           await host.dispose();

@@ -3,6 +3,7 @@ import { access, mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Context, type Fiber } from "@deepseek-ai/cordis";
+import ConsoleExporter from "@deepseek-ai/cordis-plugin-logger-console";
 import { Hono } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -48,9 +49,13 @@ export async function createPluginHost(options: HostOptions) {
   if (publicUrl && publicUrl.protocol !== "http:" && publicUrl.protocol !== "https:") {
     throw new Error("公开地址必须使用 HTTP 或 HTTPS");
   }
-  const root = new Context();
+  // Cordis 按 error、warn、info、debug 的顺序定义等级。
+  const level = ["error", "warn", "info", "debug"].indexOf(process.env.LOG_LEVEL ?? "info");
+  const root = new Context().intercept("logger", { level: level === -1 ? 2 : level });
+  await root.plugin(ConsoleExporter);
+  const logger = root.logger("cordis-host");
   const routes = new Map<string, Hono>();
-  const webui = await root.plugin(WebUIService, routes);
+  await root.plugin(WebUIService, routes);
   const records = new Map<string, PluginRecord>();
   const events: HostEvent[] = [];
   const streams = new Set<SSEStreamingApi>();
@@ -67,17 +72,24 @@ export async function createPluginHost(options: HostOptions) {
     if (disposed || !streams.size) return;
     const data = JSON.stringify(snapshot());
     for (const stream of streams) {
-      void stream.writeSSE({ event: "snapshot", data }).catch((error) => {
-        console.error("[插件宿主] 推送快照失败：", error);
+      void stream.writeSSE({ event: "snapshot", data }).catch(() => {
+        logger.warn("推送插件状态快照失败");
         stream.abort();
       });
     }
   }
 
-  function log(message: string) {
+  function log(
+    message: string,
+    { level = "info", pluginId, summary = message }: {
+      level?: "info" | "warn" | "error";
+      pluginId?: string;
+      summary?: string;
+    } = {},
+  ) {
     events.unshift({ time: new Date().toISOString(), message });
     events.splice(60);
-    console.log(`[插件宿主] ${message}`);
+    (pluginId ? root.logger(pluginId) : logger)[level](summary);
     publish();
   }
 
@@ -118,11 +130,13 @@ export async function createPluginHost(options: HostOptions) {
     record.clientArtifactContent = content;
     record.clientRevision = result.revision;
     record.clientBuildError = result.error;
-    log(
-      result.error
-        ? `「${record.manifest.name}」前端构建失败：${result.error}`
-        : `「${record.manifest.name}」前端资源已就绪`,
-    );
+    if (result.error) {
+      log(`「${record.manifest.name}」前端构建失败：${result.error}`, {
+        level: "warn", pluginId: record.manifest.id, summary: "插件前端构建失败",
+      });
+    } else {
+      log(`「${record.manifest.name}」前端资源已就绪`, { pluginId: record.manifest.id });
+    }
   }
 
   async function updateShell() {
@@ -142,7 +156,9 @@ export async function createPluginHost(options: HostOptions) {
       content ??= `error:${message}`;
       if (disposed || content === shellArtifactContent) return;
       shellArtifactContent = content;
-      log(`应用壳产物 ${shellArtifactFile} 读取失败：${message}`);
+      log(`应用壳产物 ${shellArtifactFile} 读取失败：${message}`, {
+        level: "warn", summary: "应用壳产物读取失败",
+      });
     }
   }
 
@@ -175,11 +191,13 @@ export async function createPluginHost(options: HostOptions) {
       });
       publish();
       await record.fiber;
-      log(`已启用「${record.manifest.name}」`);
+      log(`已启用「${record.manifest.name}」`, { pluginId: id });
     } catch (error) {
       // 单个插件失败不会阻止其他插件启动；保留 Fiber，允许用户停用并清理。
       record.error = error instanceof Error ? error.message : String(error);
-      log(`「${record.manifest.name}」加载失败：${record.error}`);
+      log(`「${record.manifest.name}」加载失败：${record.error}`, {
+        level: "error", pluginId: id, summary: "插件后端加载失败",
+      });
     }
   }
 
@@ -188,7 +206,7 @@ export async function createPluginHost(options: HostOptions) {
     record.fiber = undefined;
     record.enabled = false;
     record.error = undefined;
-    log(`已停用「${record.manifest.name}」，API 和资源已撤销`);
+    log(`已停用「${record.manifest.name}」，API 和资源已撤销`, { pluginId: record.manifest.id });
   }
 
   async function rescan() {
@@ -214,14 +232,16 @@ export async function createPluginHost(options: HostOptions) {
         // 开发时可能扫到正在编辑的清单或尚未写完的目录。
         const previous = records.get(entry.name);
         if (previous) discovered.set(entry.name, previous);
-        log(`无法发现插件 ${entry.name}：${error instanceof Error ? error.message : String(error)}`);
+        log(`无法发现插件 ${entry.name}：${error instanceof Error ? error.message : String(error)}`, {
+          level: "warn", pluginId: entry.name, summary: "无法发现插件",
+        });
       }
     }
     for (const [id, record] of records) {
       if (discovered.has(id)) continue;
       await disable(record);
       records.delete(id);
-      log(`已移除插件 ${id}`);
+      log(`已移除插件 ${id}`, { pluginId: id });
     }
     for (const [id, found] of discovered) {
       const existing = records.get(id);
@@ -335,8 +355,8 @@ export async function createPluginHost(options: HostOptions) {
           stream.abort();
           return;
         }
-        void stream.writeSSE({ event: "snapshot", data: JSON.stringify(snapshot()) }).catch((error) => {
-          console.error("[插件宿主] 发送初始快照失败：", error);
+        void stream.writeSSE({ event: "snapshot", data: JSON.stringify(snapshot()) }).catch(() => {
+          logger.warn("发送初始插件状态快照失败");
           stream.abort();
         });
       });
@@ -370,12 +390,17 @@ export async function createPluginHost(options: HostOptions) {
   });
   app.all("/api/*", (c) => c.json({ error: "API 不存在" }, 404));
   app.onError((error, c) => {
-    console.error("[插件宿主] 请求失败：", error);
+    logger.error("插件宿主请求失败", { event: "request.failed" });
     return c.json({ error: error.message }, 500);
   });
 
-  await updateShell();
-  await rescan();
+  try {
+    await updateShell();
+    await rescan();
+  } catch (error) {
+    await root.fiber.dispose();
+    throw error;
+  }
   let artifactTimer: ReturnType<typeof setTimeout> | undefined;
   let artifactCheck = Promise.resolve();
   function scheduleArtifactCheck() {
@@ -391,7 +416,9 @@ export async function createPluginHost(options: HostOptions) {
         }
       })
         .catch((error) => {
-          if (!disposed) log(`产物检测失败：${error instanceof Error ? error.message : String(error)}`);
+          if (!disposed) log(`产物检测失败：${error instanceof Error ? error.message : String(error)}`, {
+            level: "warn", summary: "产物检测失败",
+          });
         })
         .finally(scheduleArtifactCheck);
     }, 250);
@@ -399,6 +426,7 @@ export async function createPluginHost(options: HostOptions) {
   if (!options.source && options.watchArtifacts) scheduleArtifactCheck();
   return {
     app,
+    logger,
     async dispose() {
       disposed = true;
       clearTimeout(artifactTimer);
@@ -406,10 +434,13 @@ export async function createPluginHost(options: HostOptions) {
       await mutate(async () => {
         stopStatus();
         for (const stream of streams) stream.abort();
-        for (const record of [...records.values()].reverse()) {
-          if (record.enabled) await disable(record);
+        try {
+          for (const record of [...records.values()].reverse()) {
+            if (record.enabled) await disable(record);
+          }
+        } finally {
+          await root.fiber.dispose();
         }
-        await webui.dispose();
       });
     },
   };
