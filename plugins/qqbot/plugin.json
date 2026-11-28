@@ -1,0 +1,5 @@
+{
+  "id": "qqbot",
+  "name": "QQ Bot",
+  "description": "扫码绑定 QQ 官方机器人，管理连接并查看消息入队状态。"
+}

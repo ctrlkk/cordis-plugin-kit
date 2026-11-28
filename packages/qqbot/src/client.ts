@@ -6,6 +6,7 @@ import {
   QQBotGatewayOp,
   type QQBotGatewayPayload,
   type QQBotInboundMessage,
+  type QQBotMessageEvent,
   type QQBotMessageResponse,
   type QQBotReplyTarget,
 } from "./protocol.ts";
@@ -317,19 +318,20 @@ function normalizeMessage(eventName: string | undefined, value: unknown): QQBotI
     const senderId = readString(value.author, "user_openid");
     const messageId = readString(value, "id");
     if (!senderId || !messageId) return null;
-    return createMessage("c2c", senderId, senderId, messageId, value);
+    return createMessage(eventName, "c2c", senderId, senderId, messageId, value);
   }
   if (eventName === QQBotGatewayEvent.GROUP_AT_MESSAGE_CREATE || eventName === QQBotGatewayEvent.GROUP_MESSAGE_CREATE) {
     const senderId = readString(value.author, "member_openid");
     const groupId = readString(value, "group_openid");
     const messageId = readString(value, "id");
     if (!senderId || !groupId || !messageId) return null;
-    return createMessage("group", senderId, groupId, messageId, value);
+    return createMessage(eventName, "group", senderId, groupId, messageId, value);
   }
   return null;
 }
 
 function createMessage(
+  eventName: QQBotMessageEvent,
   kind: "c2c" | "group",
   senderId: string,
   targetId: string,
@@ -340,6 +342,7 @@ function createMessage(
   const timestamp = readString(raw, "timestamp");
   return {
     kind,
+    eventName,
     content: readString(raw, "content") ?? "",
     messageId,
     senderId,

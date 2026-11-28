@@ -234,6 +234,8 @@ importers:
 
   packages/json-config: {}
 
+  packages/message-contract: {}
+
   packages/onebot:
     dependencies:
       utils:
@@ -306,6 +308,40 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  plugins/message-dispatch/client:
+    dependencies:
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+
+  plugins/message-dispatch/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      json-config:
+        specifier: workspace:*
+        version: link:../../../packages/json-config
+      message-contract:
+        specifier: workspace:*
+        version: link:../../../packages/message-contract
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   plugins/notes/client:
     dependencies:
       cordis-plugin-sdk:
@@ -358,6 +394,46 @@ importers:
       hono:
         specifier: ^4.12.31
         version: 4.13.19
+
+  plugins/qqbot/client:
+    dependencies:
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      qrcode.react:
+        specifier: ^4.2.0
+        version: 4.2.0(react@19.3.1)
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+
+  plugins/qqbot/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      json-config:
+        specifier: workspace:*
+        version: link:../../../packages/json-config
+      message-contract:
+        specifier: workspace:*
+        version: link:../../../packages/message-contract
+      qqbot:
+        specifier: workspace:*
+        version: link:../../../packages/qqbot
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
 packages:
 
@@ -1003,6 +1079,11 @@ packages:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
 
+  qrcode.react@4.2.0:
+    resolution: {integrity: sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
@@ -1583,6 +1664,10 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.2.3
+
+  qrcode.react@4.2.0(react@19.3.1):
+    dependencies:
+      react: 19.3.1
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:
