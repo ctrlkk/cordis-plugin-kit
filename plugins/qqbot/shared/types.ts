@@ -21,6 +21,7 @@ export interface QQBotMessagePreview {
 export interface QQBotSnapshot {
   config: QQBotConfigView;
   status: "disabled" | "connecting" | "connected" | "reconnecting" | "error";
+  dispatchStatus: "detached" | "waiting-agent" | "ready";
   error?: string;
   messages: QQBotMessagePreview[];
 }

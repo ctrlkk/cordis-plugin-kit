@@ -231,6 +231,15 @@ importers:
         specifier: ^8.3.5
         version: 8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)
 
+  packages/message-dispatch:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.0
+        version: 22.20.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/plugin-sdk:
     dependencies:
       react:
@@ -251,6 +260,50 @@ importers:
         version: 5.9.3
 
   packages/qqbot:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.0
+        version: 22.20.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  plugins/message-dispatch/client:
+    dependencies:
+      '@fatfish/message-dispatch':
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  plugins/message-dispatch/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      '@fatfish/message-dispatch':
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -353,6 +406,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
         version: 4.1.0
+      '@fatfish/message-dispatch':
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
       '@fatfish/qqbot':
         specifier: workspace:*
         version: link:../../../packages/qqbot

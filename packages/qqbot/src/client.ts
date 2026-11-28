@@ -112,8 +112,8 @@ export class QQBotClient {
     return addHandler(this.errorHandlers, handler);
   }
 
-  async sendText(target: QQBotReplyTarget, text: string): Promise<QQBotMessageResponse> {
-    return await this.http.sendText(target, text);
+  async sendText(target: QQBotReplyTarget, text: string, signal?: AbortSignal): Promise<QQBotMessageResponse> {
+    return await this.http.sendText(target, text, signal);
   }
 
   async sendFile(

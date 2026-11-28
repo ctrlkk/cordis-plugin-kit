@@ -85,7 +85,7 @@ export class QQBotHttpClient {
     this.token = null;
   }
 
-  async sendText(target: QQBotReplyTarget, text: string): Promise<QQBotMessageResponse> {
+  async sendText(target: QQBotReplyTarget, text: string, signal?: AbortSignal): Promise<QQBotMessageResponse> {
     const path =
       target.scope === "c2c"
         ? `/v2/users/${encodeURIComponent(target.targetId)}/messages`
@@ -95,7 +95,7 @@ export class QQBotHttpClient {
       body.msg_id = target.msgId;
       body.msg_seq = nextMessageSequence();
     }
-    return await this.request<QQBotMessageResponse>(path, "POST", body);
+    return await this.request<QQBotMessageResponse>(path, "POST", body, signal);
   }
 
   async sendFile(

@@ -10,6 +10,12 @@ const statusLabels: Record<QQBotSnapshot["status"], string> = {
   error: "连接失败",
 };
 
+const dispatchLabels: Record<QQBotSnapshot["dispatchStatus"], string> = {
+  detached: "未接入主消息调度",
+  "waiting-agent": "等待 Agent 执行器",
+  ready: "已接入主消息调度",
+};
+
 async function readSnapshot(response: Response): Promise<QQBotSnapshot> {
   if (response.ok) return response.json();
   const problem = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -133,7 +139,9 @@ export function QQBotPage({ apiBase }: SlotProps) {
       </form>
       <section className="activity-section" aria-label="最近收到的消息">
         <div className="section-heading"><h2>最近收到的消息</h2></div>
-        <p className="muted">仅在当前插件实例中预览，收到消息后不会自动回复。</p>
+        <p className="muted">
+          {snapshot ? `${dispatchLabels[snapshot.dispatchStatus]}。消息仅在当前插件实例中预览。` : "正在读取消息预览。"}
+        </p>
         {snapshot && snapshot.messages.length === 0 && <p className="empty-state">还没有收到消息。</p>}
         <ul className="qqbot-messages">
           {snapshot?.messages.map((message) => (

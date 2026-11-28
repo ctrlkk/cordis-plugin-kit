@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { MESSAGE_DISPATCH_SERVICE, type MessageDispatch } from "@fatfish/message-dispatch";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -71,6 +72,10 @@ export default {
       return c.json(snapshot());
     });
     ctx.effect(() => ctx.webui.register(id, app));
+    ctx.inject([MESSAGE_DISPATCH_SERVICE], (dispatchContext) => {
+      const dispatch: MessageDispatch = dispatchContext.get(MESSAGE_DISPATCH_SERVICE);
+      dispatchContext.effect(() => adapter.attachDispatcher(dispatch));
+    });
     ctx.effect(() => {
       adapter.configure(config);
       return () => {

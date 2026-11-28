@@ -1,18 +1,31 @@
+import type { InboundMessage, MessageDispatch } from "@fatfish/message-dispatch";
 import { QQBotApiError, QQBotClient, type QQBotInboundMessage } from "@fatfish/qqbot";
 import type { QQBotConfigInput, QQBotMessagePreview, QQBotSnapshot } from "../../shared/types.ts";
 
 const MESSAGE_LIMIT = 20;
 
-function toMessagePreview(message: QQBotInboundMessage): QQBotMessagePreview {
+function toInboundMessage(message: QQBotInboundMessage): InboundMessage {
   const sessionId = message.kind === "group"
     ? `qqbot:group:${message.replyTarget.targetId}`
     : `qqbot:private:${message.senderId}`;
   return {
     id: message.messageId,
+    channel: "qqbot",
     sessionId,
-    content: message.content.slice(0, 2000),
-    attachments: message.attachments.length,
+    conversationType: message.kind === "group" ? "group" : "private",
+    senderId: message.senderId,
+    senderName: message.senderName,
     receivedAt: new Date().toISOString(),
+    text: message.content,
+    attachments: message.attachments.map((attachment) => ({
+      url: attachment.url,
+      name: attachment.filename,
+      contentType: attachment.content_type,
+      size: attachment.size,
+      width: attachment.width,
+      height: attachment.height,
+    })),
+    triggersReply: true,
   };
 }
 
@@ -21,6 +34,7 @@ export function createQQBotAdapter() {
   let status: QQBotSnapshot["status"] = "disabled";
   let error: string | undefined;
   let messages: QQBotMessagePreview[] = [];
+  let dispatch: MessageDispatch | undefined;
 
   function stop() {
     disconnect?.();
@@ -57,9 +71,25 @@ export function createQQBotAdapter() {
         error = `QQ Bot Gateway 已关闭（${code}）。`;
       }),
       client.onMessage((message) => {
-        const preview = toMessagePreview(message);
+        const inbound = toInboundMessage(message);
+        const preview: QQBotMessagePreview = {
+          id: inbound.id,
+          sessionId: inbound.sessionId,
+          content: inbound.text.slice(0, 2000),
+          attachments: inbound.attachments.length,
+          receivedAt: inbound.receivedAt,
+        };
         const previous = messages.filter((item) => item.id !== preview.id || item.sessionId !== preview.sessionId);
         messages = [preview, ...previous].slice(0, MESSAGE_LIMIT);
+        if (inbound.text.trim() || inbound.attachments.length) {
+          const target = message.replyTarget;
+          dispatch?.enqueue(inbound, {
+            signal,
+            async reply(text, replySignal) {
+              await client.sendText(target, text, replySignal);
+            },
+          });
+        }
       }),
     ];
     disconnect = () => {
@@ -73,6 +103,17 @@ export function createQQBotAdapter() {
   return {
     configure,
     stop,
-    snapshot: () => ({ status, error, messages }),
+    attachDispatcher(next: MessageDispatch) {
+      dispatch = next;
+      return () => {
+        if (dispatch === next) dispatch = undefined;
+      };
+    },
+    snapshot() {
+      const dispatchStatus: QQBotSnapshot["dispatchStatus"] = !dispatch
+        ? "detached"
+        : dispatch.runnerAvailable ? "ready" : "waiting-agent";
+      return { status, error, messages, dispatchStatus };
+    },
   };
 }
