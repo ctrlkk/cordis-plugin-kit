@@ -21,6 +21,7 @@ export interface ReplyRoute {
 }
 
 export interface AgentTurn {
+  turnId: string;
   sessionId: string;
   messages: readonly IncomingMessage[];
   signal: AbortSignal;

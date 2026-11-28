@@ -28,11 +28,12 @@ export default {
     });
     const lifetime = new AbortController();
     let dispatch: MessageDispatch | undefined;
-    const gateway = createGateway(() => dispatch);
+    const logger = ctx.logger();
+    const gateway = createGateway(() => dispatch, logger);
     const binding = createBinding(({ appId, appSecret }) => {
       const next = config.update(() => ({ enabled: true, appId, clientSecret: appSecret }));
       gateway.connect({ appId: next.appId, appSecret: next.clientSecret });
-    });
+    }, logger);
 
     function status(): QQBotStatus {
       const { enabled, appId, clientSecret } = config.get();

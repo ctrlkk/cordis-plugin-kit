@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { Logger } from "@deepseek-ai/cordis";
 import type { AgentRunner, IncomingMessage, MessageDispatch, ReplyRoute } from "message-contract";
 import type { DispatchSettings, DispatchStatus } from "../../shared/status.ts";
 
@@ -16,7 +18,7 @@ interface SessionQueue {
   active?: AbortController;
 }
 
-export function createScheduler(initial: DispatchSettings) {
+export function createScheduler(initial: DispatchSettings, logger?: Logger) {
   const sessions = new Map<string, SessionQueue>();
   let settings = initial;
   let runner: { name: string; run: AgentRunner } | undefined;
@@ -66,8 +68,19 @@ export function createScheduler(initial: DispatchSettings) {
     queue.active = controller;
     const signal = AbortSignal.any([controller.signal, trigger.route.signal]);
     const messages = take(queue, queue.pending.length).map(({ message }) => message);
+    const turnId = randomUUID();
+    const startedAt = performance.now();
+    const fields = {
+      turnId,
+      channel: trigger.message.channel,
+      messageId: trigger.message.id,
+      messageCount: messages.length,
+    };
+    let failed = false;
     try {
+      logger?.info("开始执行消息批次", { event: "turn.started", ...fields });
       await current.run({
+        turnId,
         sessionId,
         messages,
         signal,
@@ -76,13 +89,23 @@ export function createScheduler(initial: DispatchSettings) {
           await trigger.route.sendText(text, signal);
         },
       });
-      if (!signal.aborted) completedTurns++;
     } catch {
-      if (!signal.aborted) failedTurns++;
+      failed = true;
     } finally {
+      const cancelled = signal.aborted;
       controller.abort();
       queue.active = undefined;
       schedule(sessionId, queue);
+      const timing = { ...fields, durationMs: Math.round(performance.now() - startedAt) };
+      if (cancelled) {
+        logger?.info("消息批次已取消", { ...timing, event: "turn.cancelled" });
+      } else if (failed) {
+        failedTurns++;
+        logger?.error("消息批次执行失败", { ...timing, event: "turn.failed" });
+      } else {
+        completedTurns++;
+        logger?.info("消息批次已完成", { ...timing, event: "turn.completed" });
+      }
     }
   }
 
@@ -105,9 +128,11 @@ export function createScheduler(initial: DispatchSettings) {
       if (runner) throw new Error("已有 Runner 接入消息调度。");
       const registration = { name, run };
       runner = registration;
+      logger?.info("Runner 已接入消息调度", { event: "runner.registered" });
       return () => {
         if (runner !== registration) return;
         runner = undefined;
+        logger?.info("Runner 已退出消息调度", { event: "runner.removed" });
         clear();
       };
     },
@@ -138,6 +163,13 @@ export function createScheduler(initial: DispatchSettings) {
       queue.pending.push(entry);
       trim(queue);
       schedule(sessionId, queue);
+      logger?.debug("消息已进入会话队列", {
+        event: "message.queued",
+        channel: message.channel,
+        messageId: message.id,
+        messageCount: queue.pending.length,
+        debounceMs: settings.debounceMs,
+      });
       return "queued";
     },
   };

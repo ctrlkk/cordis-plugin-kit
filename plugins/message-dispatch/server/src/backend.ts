@@ -20,7 +20,7 @@ export default {
       schema: settingsSchema,
       defaults: { debounceMs: 1000, maxQueue: 10 },
     });
-    const scheduler = createScheduler(settings.get());
+    const scheduler = createScheduler(settings.get(), ctx.logger());
     const lifetime = new AbortController();
     let removeTestRunner: (() => void) | undefined;
 

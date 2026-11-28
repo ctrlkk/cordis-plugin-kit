@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
+import type { LogPage } from "../../../plugins/logging/shared/logs.ts";
 import type { QQBotStatus } from "../../../plugins/qqbot/shared/status.ts";
 import { createPluginHost } from "../src/host/plugin-host.ts";
 
@@ -47,6 +48,7 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
       await host?.dispose();
     } finally {
       vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
       await rm(dataDir, { force: true, recursive: true });
     }
   });
@@ -56,6 +58,7 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
   const sends: { path: string; body: unknown }[] = [];
   const inFlight = Promise.withResolvers<AbortSignal>();
   let holdNextSend = false;
+  vi.stubEnv("LOG_LEVEL", "info");
   vi.stubGlobal("WebSocket", FakeGateway);
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const path = new URL(String(input)).pathname;
@@ -67,7 +70,11 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
     if (path === "/app/getAppAccessToken") return Response.json({ access_token: "test-token" });
     if (path === "/gateway") return Response.json({ url: "wss://gateway.invalid/" });
     if (path === "/v2/groups/group/messages" || path === "/v2/users/private-user/messages") {
-      sends.push({ path, body: JSON.parse(String(init?.body)) });
+      const body = JSON.parse(String(init?.body));
+      sends.push({ path, body });
+      if (body.msg_id === "reply-error") {
+        return Response.json({ message: "mock-private-platform-response" }, { status: 400 });
+      }
       if (holdNextSend) {
         const signal = init!.signal!;
         inFlight.resolve(signal);
@@ -98,6 +105,7 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
     return response.json();
   }
   const qq = (): Promise<QQBotStatus> => request("/qqbot/");
+  const logs = (query = ""): Promise<LogPage> => request(`/logging/?${query}`);
 
   expect(await request("")).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: "qqbot", state: "ACTIVE" }),
@@ -128,6 +136,13 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
   await vi.waitFor(async () => {
     expect((await qq()).messages[0]).toMatchObject({ outcome: "no-runner" });
   });
+  const warnings = await logs("source=qqbot&level=warn");
+  expect(warnings.entries).toMatchObject([
+    { source: "qqbot", level: "warn", fields: { event: "message.not-queued", outcome: "no-runner" } },
+  ]);
+  expect(warnings.sources).toContain("cordis-host");
+  await request("/logging/disable", "POST");
+  expect((await server.app.request("/api/plugins/logging/")).status).toBe(404);
 
   await request("/message-dispatch/test-runner", "POST");
   gateway.group("context", "GROUP_MESSAGE_CREATE");
@@ -144,6 +159,12 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
     path: "/v2/groups/group/messages",
     body: expect.objectContaining({ content: "消息调度测试：本批收到 3 条消息。", msg_id: "trigger" }),
   });
+  await request("/logging/enable", "POST");
+  const resumed = await logs(`source=message-dispatch&after=${encodeURIComponent(warnings.cursor)}`);
+  expect(resumed.reset).toBe(true);
+  expect(resumed.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ fields: expect.objectContaining({ event: "turn.completed", messageId: "trigger", messageCount: 3 }) }),
+  ]));
 
   holdNextSend = true;
   gateway.group("cancelled", "GROUP_AT_MESSAGE_CREATE");
@@ -170,6 +191,29 @@ test("Cordis discovers both plugins, binds QQ, routes a batch, and reconnects di
     body: expect.objectContaining({ msg_id: "after-enable" }),
   });
   expect(FakeGateway.current).toBe(gateway);
+  gateway.group("reply-error", "GROUP_AT_MESSAGE_CREATE");
+  await vi.waitFor(async () => {
+    expect(await request("/message-dispatch/")).toMatchObject({ failedTurns: 1 });
+  });
+  const failures = await logs("level=error");
+  expect(failures.entries.map(({ fields }) => fields)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ event: "reply.failed", messageId: "reply-error", httpStatus: 400 }),
+    expect.objectContaining({ event: "turn.failed", messageId: "reply-error", turnId: expect.any(String) }),
+  ]));
+  expect(JSON.stringify(failures)).not.toContain("mock-private-platform-response");
+
+  const baseline = await logs("source=cordis-host");
+  server.logger.info("游标验证：第一条", { event: "test.first", clientSecret: "not-for-web" });
+  server.logger.info("游标验证：第二条", { event: "test.second" });
+  const first = await logs(`source=cordis-host&limit=1&after=${encodeURIComponent(baseline.cursor)}`);
+  expect(first).toMatchObject({
+    more: true, reset: false, entries: [{ fields: { event: "test.first" } }],
+  });
+  expect(JSON.stringify(first)).not.toContain("not-for-web");
+  const second = await logs(`source=cordis-host&limit=1&after=${encodeURIComponent(first.cursor)}`);
+  expect(second).toMatchObject({
+    more: false, reset: false, entries: [{ fields: { event: "test.second" } }],
+  });
   await request("/qqbot/disable", "POST");
   expect(gateway.readyState).toBe(3);
 });
