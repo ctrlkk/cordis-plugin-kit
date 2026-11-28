@@ -1,5 +1,0 @@
-{
-  "id": "message-dispatch",
-  "name": "消息调度",
-  "description": "按会话合并和调度消息，查看队列状态与 Runner。"
-}
