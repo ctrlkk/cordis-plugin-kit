@@ -1,4 +1,4 @@
-import { startQQBotQrLogin, type QQBotQrCredentials } from "@fatfish/qqbot";
+import { startQQBotQrLogin, type QQBotQrCredentials } from "qqbot";
 import type { QQBotBindingStatus } from "../../shared/types.ts";
 
 const BINDING_WINDOW_MS = 5 * 60_000;

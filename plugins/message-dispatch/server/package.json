@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.1.0",
-    "@fatfish/message-dispatch": "workspace:*",
+    "message-dispatch": "workspace:*",
     "cordis-plugin-sdk": "workspace:*",
     "hono": "^4.12.31",
     "json-config": "workspace:*",

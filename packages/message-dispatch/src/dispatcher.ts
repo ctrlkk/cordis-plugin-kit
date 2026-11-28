@@ -8,8 +8,6 @@ import type {
   MessageDispatch,
 } from "./types.ts";
 
-export const DEFAULT_DISPATCH_SETTINGS: Readonly<DispatchSettings> = { maxQueue: 10, debounceMs: 1000 };
-
 interface QueuedMessage {
   message: InboundMessage;
   delivery: MessageDelivery;
@@ -29,7 +27,7 @@ export interface MessageDispatcher extends MessageDispatch {
   stop(): void;
 }
 
-export function createMessageDispatcher(initial = DEFAULT_DISPATCH_SETTINGS): MessageDispatcher {
+export function createMessageDispatcher(initial: DispatchSettings): MessageDispatcher {
   const sessions = new Map<string, Session>();
   let settings = { ...initial };
   let runner: { execute: AgentRunner } | undefined;

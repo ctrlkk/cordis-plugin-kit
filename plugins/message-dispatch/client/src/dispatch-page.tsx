@@ -1,4 +1,4 @@
-import type { DispatchSettings, DispatchSnapshot } from "@fatfish/message-dispatch";
+import type { DispatchSettings, DispatchSnapshot } from "message-dispatch";
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import { useEffect, useState, type SubmitEvent } from "react";
 

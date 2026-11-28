@@ -1,5 +1,5 @@
-import type { InboundMessage, MessageDispatch } from "@fatfish/message-dispatch";
-import { QQBotApiError, QQBotClient, type QQBotInboundMessage } from "@fatfish/qqbot";
+import type { InboundMessage, MessageDispatch } from "message-dispatch";
+import { QQBotApiError, QQBotClient, type QQBotInboundMessage } from "qqbot";
 import type { QQBotConfigInput, QQBotMessagePreview, QQBotSnapshot } from "../../shared/types.ts";
 
 const MESSAGE_LIMIT = 20;

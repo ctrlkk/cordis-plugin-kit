@@ -279,12 +279,12 @@ importers:
 
   plugins/message-dispatch/client:
     dependencies:
-      '@fatfish/message-dispatch':
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
       cordis-plugin-sdk:
         specifier: workspace:*
         version: link:../../../packages/plugin-sdk
+      message-dispatch:
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
       react:
         specifier: ^19.2.8
         version: 19.3.1
@@ -298,9 +298,6 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
         version: 4.1.0
-      '@fatfish/message-dispatch':
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
       cordis-plugin-sdk:
         specifier: workspace:*
         version: link:../../../packages/plugin-sdk
@@ -310,6 +307,9 @@ importers:
       json-config:
         specifier: workspace:*
         version: link:../../../packages/json-config
+      message-dispatch:
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -388,12 +388,6 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
         version: 4.1.0
-      '@fatfish/message-dispatch':
-        specifier: workspace:*
-        version: link:../../../packages/message-dispatch
-      '@fatfish/qqbot':
-        specifier: workspace:*
-        version: link:../../../packages/qqbot
       cordis-plugin-sdk:
         specifier: workspace:*
         version: link:../../../packages/plugin-sdk
@@ -403,6 +397,12 @@ importers:
       json-config:
         specifier: workspace:*
         version: link:../../../packages/json-config
+      message-dispatch:
+        specifier: workspace:*
+        version: link:../../../packages/message-dispatch
+      qqbot:
+        specifier: workspace:*
+        version: link:../../../packages/qqbot
       zod:
         specifier: ^4.6.7
         version: 4.6.7

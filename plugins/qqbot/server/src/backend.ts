@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { MESSAGE_DISPATCH_SERVICE, type MessageDispatch } from "@fatfish/message-dispatch";
+import type { MessageDispatch } from "message-dispatch";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
@@ -79,8 +79,8 @@ export default {
       return c.json(snapshot());
     });
     ctx.effect(() => ctx.webui.register(id, app));
-    ctx.inject([MESSAGE_DISPATCH_SERVICE], (dispatchContext) => {
-      const dispatch: MessageDispatch = dispatchContext.get(MESSAGE_DISPATCH_SERVICE);
+    ctx.inject(["messageDispatch"], (dispatchContext) => {
+      const dispatch: MessageDispatch = dispatchContext.get("messageDispatch");
       dispatchContext.effect(() => adapter.attachDispatcher(dispatch));
     });
     ctx.effect(() => {

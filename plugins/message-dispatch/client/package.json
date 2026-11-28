@@ -8,7 +8,7 @@
     "build": "pnpm typecheck && pnpm --filter cordis-server plugin:client message-dispatch"
   },
   "dependencies": {
-    "@fatfish/message-dispatch": "workspace:*",
+    "message-dispatch": "workspace:*",
     "cordis-plugin-sdk": "workspace:*",
     "react": "^19.2.8"
   },

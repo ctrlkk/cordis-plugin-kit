@@ -1,5 +1,3 @@
-export const MESSAGE_DISPATCH_SERVICE = "messageDispatch";
-
 export interface MessageAttachment {
   url?: string;
   name?: string;

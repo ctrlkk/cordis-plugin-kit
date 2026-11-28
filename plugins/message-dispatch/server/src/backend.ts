@@ -1,13 +1,14 @@
 import { join } from "node:path";
-import {
-  createMessageDispatcher,
-  DEFAULT_DISPATCH_SETTINGS,
-  MESSAGE_DISPATCH_SERVICE,
-} from "@fatfish/message-dispatch";
+import { createMessageDispatcher, type DispatchSettings } from "message-dispatch";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import { z } from "zod";
+
+const defaultSettings = {
+  maxQueue: 10,
+  debounceMs: 1000,
+} satisfies DispatchSettings;
 
 const settingsSchema = z.object({
   maxQueue: z.int().min(1),
@@ -21,7 +22,7 @@ export default {
     const settings = createJsonConfig({
       file: join(dataDir, "settings.json"),
       schema: settingsSchema,
-      defaults: DEFAULT_DISPATCH_SETTINGS,
+      defaults: defaultSettings,
     });
     const dispatcher = createMessageDispatcher(settings.get());
     let disposed = false;
@@ -44,7 +45,7 @@ export default {
       disposed = true;
       dispatcher.stop();
     });
-    ctx.provide(MESSAGE_DISPATCH_SERVICE, dispatcher);
+    ctx.provide("messageDispatch", dispatcher);
     ctx.effect(() => ctx.webui.register(id, app));
   },
 } satisfies BackendPlugin;
