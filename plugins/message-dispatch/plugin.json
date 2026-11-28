@@ -1,5 +1,0 @@
-{
-  "id": "message-dispatch",
-  "name": "主消息调度",
-  "description": "管理按会话排队、合批和调用 Agent 的消息调度。"
-}
