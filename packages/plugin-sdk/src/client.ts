@@ -3,6 +3,9 @@ import type { ComponentType } from "react";
 
 export type { Context } from "@deepseek-ai/cordis";
 
+/** 根插件的 ESM 入口；由浏览器启动器调用，根插件自行管理运行时。 */
+export type RootPluginMount = (root: HTMLElement) => void | Promise<void>;
+
 export type SlotName = "main" | "dashboard";
 
 export interface ClientConfig {

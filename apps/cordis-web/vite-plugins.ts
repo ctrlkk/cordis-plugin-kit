@@ -1,4 +1,8 @@
-import { pluginFrontendSourceEntry, sourcePluginEntryPrefix } from "cordis-plugin-sdk/artifacts";
+import {
+  pluginFrontendSourceEntry,
+  sourcePluginEntryPrefix,
+  sourcePluginUpdateEvent,
+} from "cordis-plugin-sdk/artifacts";
 import { normalizePath, type Plugin } from "vite";
 
 const sourceEntry = new RegExp(`^${sourcePluginEntryPrefix}([a-z][a-z0-9-]*)\\.js$`);
@@ -24,14 +28,15 @@ export function sourcePlugins(pluginsDir: string): Plugin {
       const frontend = JSON.stringify(`@plugins/${plugin}/client/${pluginFrontendSourceEntry}`);
       // 先安装 HMR 边界，再按需执行插件。初次加载报错时，修复源码后也能重试。
       return `
-        import { notifySourceUpdate } from "/runtime/source-loader.ts";
         let loadFrontend = () => import(${frontend});
         export const load = () => loadFrontend();
         if (import.meta.hot) {
           import.meta.hot.accept(${frontend}, (module) => {
             if (!module) return;
             loadFrontend = () => Promise.resolve(module);
-            notifySourceUpdate(${JSON.stringify(plugin)});
+            window.dispatchEvent(new CustomEvent(${JSON.stringify(sourcePluginUpdateEvent)}, {
+              detail: ${JSON.stringify(plugin)},
+            }));
           });
         }
       `;

@@ -3,24 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101112" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Cordis · 插件工作台</title>
-    <script>
-      // 渲染前同步主题，避免暗色用户看到亮色闪烁。
-      (function () {
-        var stored = null;
-        try {
-          stored = localStorage.getItem("cordis-theme");
-        } catch (error) {}
-        var dark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      })();
-    </script>
+    <title>Cordis</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/main.tsx"></script>
+    <script type="module" src="/main.ts"></script>
   </body>
 </html>

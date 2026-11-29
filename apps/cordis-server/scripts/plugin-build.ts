@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pluginBackendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { type BuildOptions, type BuildResult, build, formatMessages } from "esbuild";
@@ -23,9 +23,18 @@ export interface PluginBuildOptions {
 export const pluginIdPattern = /^[a-z][a-z0-9-]*$/;
 
 export async function pluginDirectories(pluginsDir: string) {
-  return (await readdir(pluginsDir, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory() && pluginIdPattern.test(entry.name))
-    .map((entry) => entry.name);
+  const ids: string[] = [];
+  for (const entry of await readdir(pluginsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !pluginIdPattern.test(entry.name)) continue;
+    try {
+      // 与宿主发现规则一致：根插件等无普通插件清单的目录不参与构建。
+      await access(join(pluginsDir, entry.name, "plugin.json"));
+      ids.push(entry.name);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+  return ids;
 }
 
 export async function readPluginSource(pluginsDir: string, id: string): Promise<PluginSource> {
