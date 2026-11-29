@@ -1,11 +1,17 @@
-import type { ClientState } from "./runtime/runtime.ts";
 import type { PluginInfo } from "cordis-plugin-sdk/protocol";
+import type { ClientState } from "./runtime/runtime.ts";
 
-export function Glyph({ kind }: { kind: "grid" | "plugin" | "refresh" | "arrow" }) {
+export function Glyph({
+  kind,
+  size = 20,
+}: {
+  kind: "grid" | "plugin" | "refresh" | "arrow" | "sun" | "moon";
+  size?: number;
+}) {
   return (
     <svg
-      width="20"
-      height="20"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -28,6 +34,13 @@ export function Glyph({ kind }: { kind: "grid" | "plugin" | "refresh" | "arrow" 
       )}
       {kind === "refresh" && <path d="M20 7v5h-5M4 17v-5h5M6.2 7a7 7 0 0 1 11.6-1L20 9M4 15l2.2 3A7 7 0 0 0 17.8 17" />}
       {kind === "arrow" && <path d="M5 12h14m-5-5 5 5-5 5" />}
+      {kind === "sun" && (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1M19.4 4.6l-2.1 2.1M6.7 17.3l-2.1 2.1" />
+        </>
+      )}
+      {kind === "moon" && <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5" />}
     </svg>
   );
 }

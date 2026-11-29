@@ -1,11 +1,17 @@
 import type { ClientConfig, Context, SlotProps } from "cordis-plugin-sdk/client";
 import { useEffect, useState } from "react";
+
 export { default as styles } from "./style.css?inline";
 
 export const inject = ["slots"];
 
 export function apply(ctx: Context, _config: ClientConfig) {
-  ctx.slots.register({ name: "sidebar", id: "pulse.nav", order: 20 }, PulseNavigation);
+  ctx.slots.registerNav({
+    id: "pulse.nav",
+    order: 20,
+    label: "运行脉搏",
+    description: "实时计数，观察插件生命周期",
+  });
   ctx.slots.register({ name: "main", id: "pulse.page" }, PulsePage);
   ctx.slots.register({ name: "dashboard", id: "pulse.summary", order: 20 }, PulseSummary);
 }
@@ -60,23 +66,6 @@ function usePulse(apiBase: string) {
   }, [apiBase]);
 
   return { pulse, setPulse, loading, error, setError };
-}
-
-function PulseNavigation({ pluginId, selectedId, navigate }: SlotProps) {
-  return (
-    <button
-      type="button"
-      className={`nav-item plugin-link ${selectedId === pluginId ? "active" : ""}`}
-      onClick={() => navigate(pluginId)}
-      aria-current={selectedId === pluginId ? "page" : undefined}
-    >
-      <span className="nav-dot is-enabled" />
-      <span className="nav-plugin-copy">
-        <strong>运行脉搏</strong>
-        <small>实时计数，观察插件生命周期</small>
-      </span>
-    </button>
-  );
 }
 
 function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {

@@ -1,6 +1,6 @@
 import { type Context, Service } from "@deepseek-ai/cordis";
+import type { ClientConfig, SidebarNavEntry, SlotName, SlotOptions, SlotProps, Slots } from "cordis-plugin-sdk/client";
 import { Component, type ComponentType, type ReactNode, useSyncExternalStore } from "react";
-import type { ClientConfig, SlotName, SlotOptions, SlotProps, Slots } from "cordis-plugin-sdk/client";
 
 export interface SlotEntry {
   readonly key: string;
@@ -8,6 +8,12 @@ export interface SlotEntry {
   readonly pluginId: string;
   readonly apiBase: string;
   readonly component: ComponentType<SlotProps>;
+}
+
+export interface NavEntry {
+  readonly key: string;
+  readonly pluginId: string;
+  readonly entry: Readonly<SidebarNavEntry>;
 }
 
 /** 仅在条目增删时替换快照，避免 useSyncExternalStore 反复渲染。 */
@@ -45,10 +51,43 @@ export class SlotStore {
   }
 }
 
+export class NavStore {
+  private entries: readonly NavEntry[] = [];
+  private readonly listeners = new Set<() => void>();
+  private sequence = 0;
+
+  readonly getSnapshot = (): readonly NavEntry[] => this.entries;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  add(pluginId: string, entry: SidebarNavEntry): () => void {
+    if (this.entries.some((item) => item.entry.id === entry.id)) {
+      throw new Error(`侧边栏已注册导航条目 ${entry.id}`);
+    }
+    const item: NavEntry = { pluginId, entry, key: `nav-${++this.sequence}` };
+    this.entries = [...this.entries, item].sort((a, b) => (a.entry.order ?? 0) - (b.entry.order ?? 0));
+    this.emit();
+    return () => {
+      if (!this.entries.includes(item)) return;
+      this.entries = this.entries.filter((existing) => existing !== item);
+      this.emit();
+    };
+  }
+
+  private emit() {
+    for (const listener of this.listeners) listener();
+  }
+}
+
 export class SlotRegistryService extends Service implements Slots {
   constructor(
     ctx: Context,
-    private readonly store: SlotStore,
+    private readonly stores: { slots: SlotStore; nav: NavStore },
   ) {
     super(ctx, "slots");
   }
@@ -56,7 +95,12 @@ export class SlotRegistryService extends Service implements Slots {
   // 必须保留原型方法，让 Cordis 代理把 ctx 关联到调用插件，而非宿主。
   register(options: SlotOptions, component: ComponentType<SlotProps>): () => void {
     const { id, apiBase } = this.ctx.fiber.config as ClientConfig;
-    return this.ctx.effect(() => this.store.add({ options, component, pluginId: id, apiBase }));
+    return this.ctx.effect(() => this.stores.slots.add({ options, component, pluginId: id, apiBase }));
+  }
+
+  registerNav(entry: SidebarNavEntry): () => void {
+    const { id } = this.ctx.fiber.config as ClientConfig;
+    return this.ctx.effect(() => this.stores.nav.add(id, entry));
   }
 }
 

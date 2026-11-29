@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import type { ClientRuntime } from "./runtime/runtime.ts";
-import { usePluginHost } from "./runtime/use-plugin-host.ts";
+import type { PluginInfo } from "cordis-plugin-sdk/protocol";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Glyph } from "./components.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { PluginPage } from "./pages/plugin-page.tsx";
+import type { ClientRuntime, ClientState } from "./runtime/runtime.ts";
+import type { NavEntry } from "./runtime/slots.tsx";
+import { usePluginHost } from "./runtime/use-plugin-host.ts";
+import { useTheme } from "./theme.ts";
 
 function pluginIdFromLocation() {
   const match = window.location.pathname.match(/^\/plugins\/(.+)$/);
@@ -14,8 +18,41 @@ function pluginIdFromLocation() {
   }
 }
 
+function navDotClass(plugin: PluginInfo | undefined, client?: ClientState) {
+  if (!plugin) return "nav-dot";
+  const failed = plugin.state === "FAILED" || client?.state === "FAILED" || !!plugin.clientBuildError;
+  if (failed) return "nav-dot is-failed";
+  const running = plugin.enabled && (client?.state === "ACTIVE" || (!client && plugin.state === "ACTIVE"));
+  return running ? "nav-dot is-ok" : "nav-dot";
+}
+
+interface SidebarItem {
+  key: string;
+  pluginId: string;
+  label: string;
+  description?: string;
+}
+
+/** 插件声明的导航条目优先；未声明（如已停用）的插件回退为清单里的名称。 */
+function sidebarItems(navEntries: readonly NavEntry[], plugins: readonly PluginInfo[]): SidebarItem[] {
+  const items: SidebarItem[] = navEntries.map((nav) => ({
+    key: nav.key,
+    pluginId: nav.pluginId,
+    label: nav.entry.label,
+    description: nav.entry.description,
+  }));
+  const declared = new Set(items.map((item) => item.pluginId));
+  for (const plugin of plugins) {
+    if (!declared.has(plugin.id)) {
+      items.push({ key: `plugin:${plugin.id}`, pluginId: plugin.id, label: plugin.name });
+    }
+  }
+  return items;
+}
+
 export default function App({ runtime }: { runtime: ClientRuntime }) {
   const host = usePluginHost(runtime);
+  const { theme, toggle } = useTheme();
   const [selectedId, setSelectedId] = useState<string | null>(pluginIdFromLocation);
   useEffect(() => {
     const onPopState = () => setSelectedId(pluginIdFromLocation());
@@ -33,91 +70,150 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
   const selected = host.plugins.find((plugin) => plugin.id === selectedId);
   const selectedClient = host.clients.find((client) => client.id === selectedId);
   const busy = host.pending !== null;
+  const clientsById = new Map(host.clients.map((client) => [client.id, client]));
+  const navEntries = useSyncExternalStore(runtime.nav.subscribe, runtime.nav.getSnapshot);
+  const items = sidebarItems(navEntries, host.plugins);
+  const pluginsById = new Map(host.plugins.map((plugin) => [plugin.id, plugin]));
 
   return (
-    <main className="main-content simple-workbench">
-      <header className="page-heading">
-        <div>
-          {selectedId !== null && (
-            <button className="text-button" type="button" onClick={() => navigate(null)}>
-              ← 返回插件列表
-            </button>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-block">
+          <button className="brand" type="button" onClick={() => navigate(null)}>
+            Cordis
+          </button>
+          <span className="brand-sub">插件工作台</span>
+        </div>
+
+        <nav className="navigation" aria-label="主导航">
+          <button
+            className={`nav-item ${selectedId === null ? "active" : ""}`}
+            type="button"
+            onClick={() => navigate(null)}
+          >
+            <Glyph kind="grid" size={15} />
+            总览
+          </button>
+
+          <div className="nav-section-label">
+            插件 <span>{items.length}</span>
+          </div>
+          {host.loading && items.length === 0 ? (
+            <div className="sidebar-empty">正在加载…</div>
+          ) : items.length === 0 ? (
+            <div className="sidebar-empty">还没有插件，点击「重新扫描」加载。</div>
+          ) : (
+            items.map((item) => (
+              <button
+                key={item.key}
+                className={`nav-item plugin-link ${selectedId === item.pluginId ? "active" : ""}`}
+                type="button"
+                title={item.description}
+                onClick={() => navigate(item.pluginId)}
+              >
+                <span className={navDotClass(pluginsById.get(item.pluginId), clientsById.get(item.pluginId))} />
+                <span className="nav-plugin-copy">
+                  <strong>{item.label}</strong>
+                </span>
+              </button>
+            ))
           )}
-          <h1>{selected?.name ?? (selectedId === null ? "Cordis Playground" : "插件未找到")}</h1>
-          <p className="muted">
-            {selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "这个插件可能已被移除。")}
-          </p>
-        </div>
-        {selectedId === null && (
-          <button
-            className="button secondary"
-            type="button"
-            onClick={() => void host.rescan()}
-            disabled={busy || host.loading}
-          >
-            {host.pending === "rescan" ? "正在扫描…" : "重新扫描"}
-          </button>
-        )}
-      </header>
+        </nav>
 
-      {host.liveError && (
-        <div className="alert" role="alert">
-          {host.liveError}
-        </div>
-      )}
-      {host.listError && (
-        <div className="alert" role="alert">
-          <span>插件列表同步失败：{host.listError}</span>
-          <button
-            type="button"
-            className="text-button"
-            disabled={host.loading || busy}
-            onClick={() => void host.refresh(true)}
-          >
-            重试
+        <div className="sidebar-footer">
+          <button className="theme-toggle" type="button" onClick={toggle} aria-label="切换昼夜模式">
+            <Glyph kind={theme === "dark" ? "sun" : "moon"} size={14} />
+            {theme === "dark" ? "切换到亮色" : "切换到暗色"}
           </button>
         </div>
-      )}
-      {host.actionError && (
-        <div className="alert" role="alert">
-          操作失败：{host.actionError}
-        </div>
-      )}
-      {host.runtimeError && (
-        <div className="alert" role="alert">
-          插件同步失败：{host.runtimeError}
-        </div>
-      )}
+      </aside>
 
-      {selectedId === null ? (
-        <Overview
-          plugins={host.plugins}
-          clients={host.clients}
-          loading={host.loading}
-          busy={busy}
-          pending={host.pending}
-          refresh={host.refresh}
-          navigate={navigate}
-          runAction={host.runAction}
-        />
-      ) : selected ? (
-        <PluginPage
-          runtime={runtime}
-          selected={selected}
-          selectedClient={selectedClient}
-          loading={host.loading}
-          pending={host.pending}
-          runAction={host.runAction}
-          navigate={navigate}
-        />
-      ) : (
-        <div className="empty-state">
-          <p>插件列表中没有找到此插件。</p>
-          <button className="text-button" type="button" onClick={() => navigate(null)}>
-            返回插件列表
-          </button>
+      <main className="workspace">
+        <div className="main-content">
+          <header className="page-heading">
+            <div>
+              {selectedId !== null && (
+                <button className="text-button" type="button" onClick={() => navigate(null)}>
+                  ← 返回插件列表
+                </button>
+              )}
+              <h1>{selected?.name ?? (selectedId === null ? "Cordis Playground" : "插件未找到")}</h1>
+              <p className="muted">
+                {selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "这个插件可能已被移除。")}
+              </p>
+            </div>
+            {selectedId === null && (
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => void host.rescan()}
+                disabled={busy || host.loading}
+              >
+                {host.pending === "rescan" ? "正在扫描…" : "重新扫描"}
+              </button>
+            )}
+          </header>
+
+          {host.liveError && (
+            <div className="alert" role="alert">
+              {host.liveError}
+            </div>
+          )}
+          {host.listError && (
+            <div className="alert" role="alert">
+              <span>插件列表同步失败：{host.listError}</span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={host.loading || busy}
+                onClick={() => void host.refresh(true)}
+              >
+                重试
+              </button>
+            </div>
+          )}
+          {host.actionError && (
+            <div className="alert" role="alert">
+              操作失败：{host.actionError}
+            </div>
+          )}
+          {host.runtimeError && (
+            <div className="alert" role="alert">
+              插件同步失败：{host.runtimeError}
+            </div>
+          )}
+
+          {selectedId === null ? (
+            <Overview
+              plugins={host.plugins}
+              clients={host.clients}
+              loading={host.loading}
+              busy={busy}
+              pending={host.pending}
+              refresh={host.refresh}
+              navigate={navigate}
+              runAction={host.runAction}
+            />
+          ) : selected ? (
+            <PluginPage
+              runtime={runtime}
+              selected={selected}
+              selectedClient={selectedClient}
+              loading={host.loading}
+              pending={host.pending}
+              runAction={host.runAction}
+              navigate={navigate}
+            />
+          ) : (
+            <div className="empty-state">
+              <p>插件列表中没有找到此插件。</p>
+              <button className="text-button" type="button" onClick={() => navigate(null)}>
+                返回插件列表
+              </button>
+            </div>
+          )}
         </div>
-      )}
-    </main>
+      </main>
+    </div>
   );
 }

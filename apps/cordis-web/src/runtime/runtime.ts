@@ -1,8 +1,8 @@
 import { Context, type Fiber } from "@deepseek-ai/cordis";
 import type { ClientConfig } from "cordis-plugin-sdk/client";
 import type { PluginInfo } from "cordis-plugin-sdk/protocol";
-import { ModuleLoader, type ClientModuleLoader, type PreparedModule } from "./module-loader.ts";
-import { SlotRegistryService, SlotStore } from "./slots.tsx";
+import { type ClientModuleLoader, ModuleLoader, type PreparedModule } from "./module-loader.ts";
+import { NavStore, SlotRegistryService, SlotStore } from "./slots.tsx";
 
 export interface ClientState {
   id: string;
@@ -29,6 +29,7 @@ const stateNames = ["PENDING", "LOADING", "ACTIVE", "FAILED", "DISPOSED", "UNLOA
 /** 每个浏览器独立拥有 Context；服务端状态只用来协调这里的插件运行实例。 */
 export class ClientRuntime {
   readonly slots = new SlotStore();
+  readonly nav = new NavStore();
   private readonly records = new Map<string, ClientRecord>();
   private readonly listeners = new Set<() => void>();
   private readonly sourceUpdates = new Set<string>();
@@ -53,7 +54,7 @@ export class ClientRuntime {
     // 显式宿主子树统一释放；不调用具有重启语义的 root.fiber.dispose()。
     const host = await root.plugin({ name: "browser-host", apply() {} });
     const runtime = new ClientRuntime(host, modules ?? new ModuleLoader());
-    await host.ctx.plugin(SlotRegistryService, runtime.slots);
+    await host.ctx.plugin(SlotRegistryService, { slots: runtime.slots, nav: runtime.nav });
     host.ctx.on("internal/status", () => runtime.publish());
     return runtime;
   }
