@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx src/dev.ts",
-    "build": "tsx scripts/clean.ts && tsc -p tsconfig.build.json && tsx scripts/build-plugins.ts",
-    "plugin:build": "tsx scripts/build-plugins.ts",
-    "plugin:client": "tsx scripts/build-plugins.ts --part client",
-    "plugin:server": "tsx scripts/build-plugins.ts --part server",
-    "start": "node --enable-source-maps dist/server.js",
+    "dev": "node --env-file-if-exists=../../.env --use-env-proxy src/dev.ts",
+    "build": "node scripts/clean.ts && tsc -p tsconfig.build.json && node scripts/build-plugins.ts",
+    "plugin:build": "node scripts/build-plugins.ts",
+    "plugin:client": "node scripts/build-plugins.ts --part client",
+    "plugin:server": "node scripts/build-plugins.ts --part server",
+    "start": "node --env-file-if-exists=../../.env --use-env-proxy --enable-source-maps dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

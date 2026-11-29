@@ -29,7 +29,7 @@ export interface ModelCheck {
   status: "unchecked" | "checking" | "ok" | "error";
   error?: string;
   /** 检查通过时的模型能力摘要。 */
-  model?: { provider: string; id: string; contextWindow: number; input: string[] };
+  model?: { provider: string; id: string; contextWindow: number; input: string[]; auth?: string };
 }
 
 export interface FileState {

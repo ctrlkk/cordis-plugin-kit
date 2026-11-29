@@ -133,7 +133,8 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               )}
               {data.model.status === "ok" && data.model.model && (
                 <p className="pi-notice ready">
-                  模型 {data.model.model.provider}/{data.model.model.id} 可用，上下文窗口 {data.model.model.contextWindow}，输入：{data.model.model.input.join("、")}。
+                  模型 {data.model.model.provider}/{data.model.model.id} 可用，上下文窗口 {data.model.model.contextWindow}，输入：{data.model.model.input.join("、")}
+                  {data.model.model.auth ? `，凭据：${data.model.model.auth}` : ""}。
                 </p>
               )}
               {data.lastRun && (

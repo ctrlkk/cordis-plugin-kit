@@ -37,16 +37,22 @@ export default {
     let workspace: Workspace | undefined;
     let checkToken = 0;
 
-    /** 校验模型配置与凭据；只读取，不发起对话。 */
+    /** 校验模型配置与凭据；OAuth 凭据临近过期时会在此刷新，但不发起模型请求。 */
     async function checkModel() {
       const token = ++checkToken;
       modelCheck = { status: "checking" };
       try {
-        const { model } = await createConfiguredModelRuntime(settings.get().model, files);
+        const { model, authSource } = await createConfiguredModelRuntime(settings.get().model, files);
         if (token === checkToken) {
           modelCheck = {
             status: "ok",
-            model: { provider: model.provider, id: model.id, contextWindow: model.contextWindow, input: [...model.input] },
+            model: {
+              provider: model.provider,
+              id: model.id,
+              contextWindow: model.contextWindow,
+              input: [...model.input],
+              auth: authSource,
+            },
           };
         }
       } catch (error) {
@@ -54,7 +60,11 @@ export default {
           modelCheck = { status: "error", error: error instanceof Error ? error.message : String(error) };
         }
       }
-      logger.info("Pi 模型配置检查完成", { event: "model.check", status: modelCheck.status });
+      logger.info("Pi 模型配置检查完成", {
+        event: "model.check",
+        status: modelCheck.status,
+        ...(modelCheck.error ? { error: modelCheck.error } : {}),
+      });
     }
 
     /** 按启用状态注册或注销 Agent；调度器重新提供服务时会先注销再重新绑定。 */
