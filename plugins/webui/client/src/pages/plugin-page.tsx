@@ -64,7 +64,14 @@ export function PluginPage({
         </div>
       ) : selected.enabled && (selectedClient?.state === "ACTIVE" || selected.state === "ACTIVE") ? (
         selectedClient?.state === "ACTIVE" ? (
-          <Slot store={runtime.slots} name="main" owner={selected.id} selectedId={selected.id} navigate={navigate} />
+          <Slot
+            store={runtime.slots}
+            name="main"
+            owner={selected.id}
+            meta={selected}
+            selectedId={selected.id}
+            navigate={navigate}
+          />
         ) : selectedClient?.state === "FAILED" ? (
           <div className="empty-state">
             <span className="empty-symbol">!</span>

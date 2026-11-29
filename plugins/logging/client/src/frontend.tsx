@@ -1,7 +1,7 @@
 import type { Context, SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Badge, EmptyState, Field, Select, Spinner, Status, Tooltip } from "cordis-plugin-sdk/ui";
+import { Alert, Badge, EmptyState, Field, PageHeader, Select, Spinner, Status, Tooltip } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
-import { type LogEntry, type LogPage, type LogLevel, logLevels } from "../../shared/logs.ts";
+import { type LogEntry, type LogPage, logLevels } from "../../shared/logs.ts";
 
 export { default as styles } from "./style.css?inline";
 
@@ -18,7 +18,7 @@ export function apply(ctx: Context) {
   ctx.slots.register({ name: "main", id: "logging.page" }, LoggingPage);
 }
 
-function LoggingPage({ apiBase }: SlotProps) {
+function LoggingPage({ apiBase, meta, navigate }: SlotProps) {
   const [source, setSource] = useState("");
   const [level, setLevel] = useState("");
   const [sources, setSources] = useState<string[]>([]);
@@ -77,10 +77,7 @@ function LoggingPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="运行日志">
-      <div className="page-heading">
-        <h2>运行日志</h2>
-        <p>显示当前进程最近的日志，自动刷新。</p>
-      </div>
+      <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
       <div className="log-toolbar">
         <Field label="来源" htmlFor="logging-source">
           <Select id="logging-source" value={source} onValueChange={setSource} options={sourceOptions} />

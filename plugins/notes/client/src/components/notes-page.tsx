@@ -5,6 +5,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  PageHeader,
   Spinner,
   Textarea,
   ToastProvider,
@@ -14,9 +15,10 @@ import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { Note } from "../types.ts";
 
-export function NotesPage({ apiBase }: SlotProps) {
+export function NotesPage({ apiBase, meta, navigate }: SlotProps) {
   return (
     <ToastProvider>
+      <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
       <NotesPageBody apiBase={apiBase} />
     </ToastProvider>
   );
@@ -101,11 +103,11 @@ function NotesPageBody({ apiBase }: { apiBase: string }) {
 
   return (
     <section className="plugin-page" aria-label="中文便签">
-      <header className="page-heading">
+      <div className="page-actions">
         <Button variant="secondary" disabled={loading || busy} onClick={() => void refresh()}>
           {loading ? "加载中…" : "刷新"}
         </Button>
-      </header>
+      </div>
       <form onSubmit={addNote}>
         <Field label="便签内容" hint={`${text.length} / 2000`}>
           <Textarea

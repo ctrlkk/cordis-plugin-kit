@@ -5,6 +5,8 @@
  */
 
 export { Button, TextButton } from "./button.js";
+export { PageHeader } from "./page-header.js";
+export type { PageHeaderProps } from "./page-header.js";
 export { Field, Input, Textarea, NativeSelect } from "./field.js";
 export { Status, Badge } from "./badge.js";
 export { Alert } from "./alert.js";

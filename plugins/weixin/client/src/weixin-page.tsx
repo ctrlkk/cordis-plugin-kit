@@ -1,5 +1,5 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Badge, Button, Field, Input, TagInput, TextButton } from "cordis-plugin-sdk/ui";
+import { Alert, Badge, Button, Field, Input, PageHeader, TagInput, TextButton } from "cordis-plugin-sdk/ui";
 import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
@@ -184,7 +184,7 @@ function DispatchNotice({ connected, agent }: { connected: boolean; agent: strin
   );
 }
 
-export function WeixinPage({ apiBase }: SlotProps) {
+export function WeixinPage({ apiBase, meta, navigate }: SlotProps) {
   const { data, error, busy, request } = usePolling<WeixinSnapshot>(apiBase);
   // 草稿基于某一份服务端快照；快照变化（例如扫码后写入凭证）时丢弃未保存的修改。
   const [draft, setDraft] = useState<{ base: string; value: Draft } | null>(null);
@@ -224,11 +224,16 @@ export function WeixinPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="Weixin">
-      <div className="page-actions">
-        <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
-          {busy ? "处理中…" : "保存配置"}
-        </Button>
-      </div>
+      <PageHeader
+        title={meta.name}
+        description={meta.description}
+        onBack={() => navigate(null)}
+        actions={
+          <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
+            {busy ? "处理中…" : "保存配置"}
+          </Button>
+        }
+      />
       {error && <Alert tone="fail">{error}</Alert>}
       {!data && !error && <p className="muted">正在读取 Weixin 状态…</p>}
       {data && current && (

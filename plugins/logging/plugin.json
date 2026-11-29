@@ -1,5 +1,5 @@
 {
   "id": "logging",
   "name": "运行日志",
-  "description": "查看 Cordis 宿主与插件的近期日志，按来源和等级筛选。"
+  "description": "查看 Cordis 宿主与插件的近期日志，按来源和等级筛选，新日志自动刷新。"
 }

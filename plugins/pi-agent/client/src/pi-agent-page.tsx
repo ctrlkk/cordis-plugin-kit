@@ -1,5 +1,5 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Badge, Button, Field, Input, Select, Status } from "cordis-plugin-sdk/ui";
+import { Alert, Badge, Button, Field, Input, PageHeader, Select, Status } from "cordis-plugin-sdk/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { usePluginPolling } from "cordis-plugin-sdk/react";
 import { thinkingLevels, type ModelCheck, type PiAgentStatus, type RunOutcome } from "../../shared/status.ts";
@@ -74,7 +74,7 @@ function ThinkingLevelField({ defaultValue, disabled }: { defaultValue: string; 
   );
 }
 
-export function PiAgentPage({ apiBase }: SlotProps) {
+export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
   const { data, error, busy, request } = usePluginPolling<PiAgentStatus>(apiBase);
   const [enabled, setEnabled] = useState<{ base: string; value: boolean } | null>(null);
   const base = data ? JSON.stringify(data.settings) : "";
@@ -125,14 +125,21 @@ export function PiAgentPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="Pi Agent">
-      <div className="page-actions">
-        <Button variant="secondary" disabled={busy || !data} onClick={() => void checkModel()}>
-          检查模型配置
-        </Button>
-        <Button type="submit" form="pi-settings" disabled={busy || !data}>
-          {busy ? "处理中…" : "保存设置"}
-        </Button>
-      </div>
+      <PageHeader
+        title={meta.name}
+        description={meta.description}
+        onBack={() => navigate(null)}
+        actions={
+          <>
+            <Button variant="secondary" disabled={busy || !data} onClick={() => void checkModel()}>
+              检查模型配置
+            </Button>
+            <Button type="submit" form="pi-settings" disabled={busy || !data}>
+              {busy ? "处理中…" : "保存设置"}
+            </Button>
+          </>
+        }
+      />
       {error && <Alert tone="fail">{error}</Alert>}
       {!data && !error && (
         <p className="muted" role="status">

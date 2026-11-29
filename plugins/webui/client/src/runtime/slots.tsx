@@ -1,5 +1,6 @@
 import { type Context, Service } from "@deepseek-ai/cordis";
 import type { ClientConfig, SidebarNavEntry, SlotName, SlotOptions, SlotProps, Slots } from "cordis-plugin-sdk/client";
+import type { PluginManifest } from "cordis-plugin-sdk/protocol";
 import { Component, type ComponentType, type ReactNode, useSyncExternalStore } from "react";
 
 export interface SlotEntry {
@@ -125,28 +126,40 @@ class SlotBoundary extends Component<{ children: ReactNode }, { error: string | 
   }
 }
 
+/** 订阅某个插槽下属于指定插件的条目，随注册/撤销实时更新。 */
+export function useSlotEntries(store: SlotStore, name: SlotName, owner?: string) {
+  const entries = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  return entries.filter((entry) => entry.options.name === name && (owner === undefined || entry.pluginId === owner));
+}
+
 export function Slot({
   store,
   name,
   owner,
+  meta,
   selectedId,
   navigate,
 }: {
   store: SlotStore;
   name: SlotName;
   owner?: string;
+  meta: PluginManifest;
   selectedId: string | null;
   navigate: SlotProps["navigate"];
 }) {
-  const entries = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  return entries
-    .filter((entry) => entry.options.name === name && (owner === undefined || entry.pluginId === owner))
-    .map((entry) => {
-      const View = entry.component;
-      return (
-        <SlotBoundary key={entry.key}>
-          <View pluginId={entry.pluginId} apiBase={entry.apiBase} selectedId={selectedId} navigate={navigate} />
-        </SlotBoundary>
-      );
-    });
+  const entries = useSlotEntries(store, name, owner);
+  return entries.map((entry) => {
+    const View = entry.component;
+    return (
+      <SlotBoundary key={entry.key}>
+        <View
+          pluginId={entry.pluginId}
+          apiBase={entry.apiBase}
+          meta={meta}
+          selectedId={selectedId}
+          navigate={navigate}
+        />
+      </SlotBoundary>
+    );
+  });
 }

@@ -1,11 +1,13 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { ComponentType } from "react";
+import type { PluginManifest } from "./protocol.js";
 
 export type { Context } from "@deepseek-ai/cordis";
 
 /** 根插件的 ESM 入口；由浏览器启动器调用，根插件自行管理运行时。 */
 export type RootPluginMount = (root: HTMLElement) => void | Promise<void>;
 
+/** 宿主提供的插槽：`main` 为插件主页面，`dashboard` 为总览页里的摘要块。 */
 export type SlotName = "main" | "dashboard";
 
 export interface ClientConfig {
@@ -16,6 +18,8 @@ export interface ClientConfig {
 export interface SlotProps {
   pluginId: string;
   apiBase: string;
+  /** 清单里的名称与描述，供插件在自己的页头（PageHeader）里复用，避免文案两处维护。 */
+  meta: PluginManifest;
   selectedId: string | null;
   navigate(id: string | null): void;
 }

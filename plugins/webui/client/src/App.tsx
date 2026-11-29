@@ -1,10 +1,11 @@
 import type { PluginInfo } from "cordis-plugin-sdk/protocol";
+import { Button, PageHeader } from "cordis-ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Glyph } from "./components.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { PluginPage } from "./pages/plugin-page.tsx";
 import type { ClientRuntime, ClientState } from "./runtime/runtime.ts";
-import type { NavEntry } from "./runtime/slots.tsx";
+import { type NavEntry, useSlotEntries } from "./runtime/slots.tsx";
 import { usePluginHost } from "./runtime/use-plugin-host.ts";
 import { useTheme } from "./theme.ts";
 
@@ -74,6 +75,9 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
   const navEntries = useSyncExternalStore(runtime.nav.subscribe, runtime.nav.getSnapshot);
   const items = sidebarItems(navEntries, host.plugins);
   const pluginsById = new Map(host.plugins.map((plugin) => [plugin.id, plugin]));
+  // 插件页渲染出来以后，页头由插件自己排版；宿主只在页面出不来（停用/失败/加载中）时兜底。
+  const pageEntries = useSlotEntries(runtime.slots, "main", selectedId ?? undefined);
+  const pluginPage = selectedClient?.state === "ACTIVE" && pageEntries.length > 0;
 
   return (
     <div className="app-shell">
@@ -129,30 +133,23 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
       </aside>
 
       <main className="workspace">
-        <div className="main-content">
-          <header className="page-heading">
-            <div>
-              {selectedId !== null && (
-                <button className="text-button" type="button" onClick={() => navigate(null)}>
-                  ← 返回插件列表
-                </button>
-              )}
-              <h1>{selected?.name ?? (selectedId === null ? "Cordis Playground" : "插件未找到")}</h1>
-              <p className="muted">
-                {selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "这个插件可能已被移除。")}
-              </p>
-            </div>
-            {selectedId === null && (
-              <button
-                className="button secondary"
-                type="button"
-                onClick={() => void host.rescan()}
-                disabled={busy || host.loading}
-              >
-                {host.pending === "rescan" ? "正在扫描…" : "重新扫描"}
-              </button>
-            )}
-          </header>
+        <div className={`main-content ${selectedId !== null ? "is-plugin-page" : ""}`}>
+          {pluginPage ? null : (
+            <PageHeader
+              title={selected?.name ?? (selectedId === null ? "Cordis Playground" : "插件未找到")}
+              description={
+                selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "这个插件可能已被移除。")
+              }
+              onBack={selectedId !== null ? () => navigate(null) : undefined}
+              actions={
+                selectedId === null ? (
+                  <Button variant="secondary" onClick={() => void host.rescan()} disabled={busy || host.loading}>
+                    {host.pending === "rescan" ? "正在扫描…" : "重新扫描"}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
 
           {host.liveError && (
             <div className="alert" role="alert">

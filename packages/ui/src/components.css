@@ -126,7 +126,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 
 .muted { color: var(--text-2); font-size: var(--text-md); line-height: 1.65; }
 .inline-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-/* 页面级操作条：宿主壳已渲染插件名与描述，插件页只放操作按钮。 */
+/* 页面级操作条：没有页头的插件页放操作按钮；有页头时优先放进 PageHeader 的 actions。 */
 .page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-5); }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .section-heading h2 { font-size: var(--text-lg); font-weight: 600; }
@@ -149,6 +149,22 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .event-list li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .event-dot { width: 5px; height: 5px; align-self: center; background: var(--text-3); }
 .log-empty { padding: 12px 0; color: var(--text-2); font-size: var(--text-sm); }
+
+/* ---------- 页头（PageHeader 契约） ---------- */
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.page-heading-copy { min-width: 0; }
+.page-heading-copy h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.page-heading-copy .muted { margin-top: 6px; }
+.page-heading-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* ---------- 插件页面契约（沿用类名，迁移自宿主样式表） ---------- */
 

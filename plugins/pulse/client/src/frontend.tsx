@@ -1,5 +1,5 @@
 import type { ClientConfig, Context, SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Button, Spinner, ToastProvider, useToast } from "cordis-plugin-sdk/ui";
+import { Alert, Button, PageHeader, Spinner, ToastProvider, useToast } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
 
 export { default as styles } from "./style.css?inline";
@@ -103,9 +103,10 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
   );
 }
 
-function PulsePage({ apiBase }: SlotProps) {
+function PulsePage({ apiBase, meta, navigate }: SlotProps) {
   return (
     <ToastProvider>
+      <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
       <PulsePageBody apiBase={apiBase} />
     </ToastProvider>
   );
@@ -135,11 +136,11 @@ function PulsePageBody({ apiBase }: { apiBase: string }) {
 
   return (
     <section className="plugin-page" aria-label="运行脉搏">
-      <header className="page-heading">
+      <div className="page-actions">
         <Button variant="secondary" disabled={loading || resetting || !pulse} onClick={() => void reset()}>
           {resetting ? "正在归零…" : "计数归零"}
         </Button>
-      </header>
+      </div>
       {error && <Alert tone="fail">{error}</Alert>}
       {loading && (
         <p className="muted" role="status">

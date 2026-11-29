@@ -1,5 +1,5 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Button, Field, Input } from "cordis-plugin-sdk/ui";
+import { Alert, Button, Field, Input, PageHeader } from "cordis-plugin-sdk/ui";
 import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 import type { FormEvent } from "react";
 import type { DispatchStatus } from "../../shared/status.ts";
@@ -13,7 +13,7 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-export function DispatchPage({ apiBase }: SlotProps) {
+export function DispatchPage({ apiBase, meta, navigate }: SlotProps) {
   const { data: status, error, busy, request } = usePolling<DispatchStatus>(apiBase);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -38,6 +38,7 @@ export function DispatchPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="消息调度">
+      <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
       {error && <Alert tone="fail">{error}</Alert>}
       {!status && !error && <p className="muted">正在读取调度状态…</p>}
       {status && (

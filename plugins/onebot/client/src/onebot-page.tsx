@@ -1,6 +1,6 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { Alert, Badge, Button, Field, Input, NativeSelect, TagInput } from "cordis-plugin-sdk/ui";
 import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
+import { Alert, Badge, Button, Field, Input, NativeSelect, PageHeader, TagInput } from "cordis-plugin-sdk/ui";
 import { useState } from "react";
 import type { OneBotPublicConfig, OneBotRuntimeStatus, OneBotSnapshot } from "../../shared/status.ts";
 
@@ -193,7 +193,7 @@ function DispatchNotice({ connected, agent }: { connected: boolean; agent: strin
   );
 }
 
-export function OneBotPage({ apiBase }: SlotProps) {
+export function OneBotPage({ apiBase, meta, navigate }: SlotProps) {
   const { data, error, busy, request } = usePolling<OneBotSnapshot>(apiBase);
   // 草稿基于某一份服务端快照；快照变化时丢弃未保存的修改。
   const [draft, setDraft] = useState<{ base: string; value: Draft } | null>(null);
@@ -215,11 +215,16 @@ export function OneBotPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="OneBot">
-      <div className="page-actions">
-        <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
-          {busy ? "处理中…" : "保存配置"}
-        </Button>
-      </div>
+      <PageHeader
+        title={meta.name}
+        description={meta.description}
+        onBack={() => navigate(null)}
+        actions={
+          <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
+            {busy ? "处理中…" : "保存配置"}
+          </Button>
+        }
+      />
       {error && <Alert tone="fail">{error}</Alert>}
       {!data && !error && <p className="muted">正在读取 OneBot 状态…</p>}
       {data && current && (
