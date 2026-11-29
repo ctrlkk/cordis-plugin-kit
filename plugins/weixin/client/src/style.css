@@ -1,0 +1,55 @@
+.weixin-card { border: 1px solid var(--border); border-radius: 4px; background: white; overflow: hidden; }
+.weixin-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.weixin-card-head p { margin-top: 4px; }
+.weixin-card-body { display: grid; gap: 18px; padding: 16px; }
+.weixin-card-body h3 { color: #292f2b; font-size: 13px; font-weight: 600; }
+.weixin-card-body section > p { margin-top: 4px; }
+
+.weixin-title { display: flex; align-items: center; gap: 8px; color: #292f2b; font-size: 14px; font-weight: 600; }
+.weixin-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: #eef1ef; color: #525a55; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.weixin-badge.ready { background: #e2efe6; color: #2c6a49; }
+.weixin-badge.pending { background: #fbf1dc; color: #8a5a10; }
+.weixin-badge.failed { background: #f8e6e3; color: #a13e35; }
+
+.weixin-switch { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.weixin-switch:disabled { cursor: default; opacity: 0.6; }
+.weixin-switch-track { display: flex; width: 34px; height: 18px; padding: 2px; border-radius: 999px; background: #cfd6d1; transition: background 0.15s; }
+.weixin-switch[aria-checked="true"] .weixin-switch-track { background: var(--accent); }
+.weixin-switch-thumb { width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
+.weixin-switch[aria-checked="true"] .weixin-switch-thumb { transform: translateX(16px); }
+
+.weixin-notice { margin: 0; padding: 10px 12px; border-radius: 3px; background: #f1f4f2; color: #525a55; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.weixin-notice.ready { background: #e9f3ed; color: #2c6a49; }
+.weixin-notice.pending { background: #fbf3e0; color: #7a5310; }
+.weixin-notice.failed { background: #faeeec; color: #a13e35; }
+.weixin-failure { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.weixin-failure .weixin-notice { flex: 1 1 240px; }
+
+.weixin-qr-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 16px; border: 1px solid #cfe3d7; border-radius: 3px; background: #f6faf7; }
+.weixin-qr-panel p { margin-top: 4px; }
+.weixin-qr-panel .inline-actions { margin-top: 6px; gap: 16px; }
+.weixin-qr { padding: 10px; border-radius: 3px; background: white; }
+
+.weixin-verify-panel { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid #ecd9b0; border-radius: 3px; background: #fdf9ef; }
+.weixin-verify-panel p { margin-top: 4px; }
+.weixin-verify-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.weixin-verify-input { width: 200px; padding: 7px 10px; border: 1px solid #cfd6d1; border-radius: 3px; background: white; color: #242a27; font-size: 13px; }
+.weixin-verify-input:focus { outline: none; border-color: var(--accent); }
+
+.weixin-details { border: 1px solid var(--border); border-radius: 3px; }
+.weixin-details > summary { padding: 9px 12px; color: #424a44; font-size: 13px; font-weight: 500; cursor: pointer; list-style: revert; }
+.weixin-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px; border-top: 1px solid var(--border); }
+.weixin-field-grid .field { margin-bottom: 0; }
+
+.weixin-tag-input { display: flex; min-height: 38px; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 6px; border: 1px solid #cfd6d1; border-radius: 3px; background: white; }
+.weixin-tag-input:focus-within { border-color: var(--accent); }
+.weixin-tag-input input { flex: 1; min-width: 140px; padding: 4px; border: 0; background: transparent; color: #242a27; font-size: 13px; outline: none; }
+.weixin-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 3px; background: #edf2ee; color: #254a36; font-size: 12px; overflow-wrap: anywhere; }
+.weixin-tag button { display: inline-flex; padding: 0 4px; border: 0; border-radius: 2px; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
+.weixin-tag button:hover:not(:disabled) { color: #292f2b; background: #dfe6e1; }
+.weixin-tag button:disabled { cursor: default; opacity: 0.5; }
+
+@media (max-width: 640px) {
+  .weixin-qr-panel, .weixin-field-grid { grid-template-columns: 1fr; }
+  .weixin-qr { justify-self: center; }
+}

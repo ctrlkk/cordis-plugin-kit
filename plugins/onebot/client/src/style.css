@@ -1,0 +1,54 @@
+.onebot-card { border: 1px solid var(--border); border-radius: 4px; background: white; overflow: hidden; }
+.onebot-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.onebot-card-head p { margin-top: 4px; }
+.onebot-card-body { display: grid; gap: 18px; padding: 16px; }
+.onebot-card-body h3 { color: #292f2b; font-size: 13px; font-weight: 600; }
+.onebot-card-body section > p { margin-top: 4px; }
+
+.onebot-title { display: flex; align-items: center; gap: 8px; color: #292f2b; font-size: 14px; font-weight: 600; }
+.onebot-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: #eef1ef; color: #525a55; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.onebot-badge.ready { background: #e2efe6; color: #2c6a49; }
+.onebot-badge.pending { background: #fbf1dc; color: #8a5a10; }
+.onebot-badge.failed { background: #f8e6e3; color: #a13e35; }
+
+.onebot-switch { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.onebot-switch:disabled { cursor: default; opacity: 0.6; }
+.onebot-switch-track { display: flex; width: 34px; height: 18px; padding: 2px; border-radius: 999px; background: #cfd6d1; transition: background 0.15s; }
+.onebot-switch[aria-checked="true"] .onebot-switch-track { background: var(--accent); }
+.onebot-switch-thumb { width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
+.onebot-switch[aria-checked="true"] .onebot-switch-thumb { transform: translateX(16px); }
+
+.onebot-notice { margin: 0; padding: 10px 12px; border-radius: 3px; background: #f1f4f2; color: #525a55; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.onebot-notice.ready { background: #e9f3ed; color: #2c6a49; }
+.onebot-notice.pending { background: #fbf3e0; color: #7a5310; }
+.onebot-notice.failed { background: #faeeec; color: #a13e35; }
+
+.onebot-mode-options { display: grid; gap: 10px; margin-top: 8px; }
+.onebot-radio { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.onebot-radio input { margin-top: 3px; }
+.onebot-radio span { display: grid; font-size: 13px; color: #292f2b; }
+.onebot-radio small { color: var(--muted); }
+
+.onebot-consent { padding: 12px; border: 1px solid #ecd9b0; border-radius: 3px; background: #fdf9ef; display: grid; gap: 8px; }
+.onebot-consent p { margin: 0; }
+.onebot-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #424a44; cursor: pointer; }
+.onebot-check input { margin: 0; }
+.onebot-toggles { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+
+.onebot-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.onebot-select { padding: 6px 8px; border: 1px solid #cfd6d1; border-radius: 3px; background: white; color: #242a27; font-size: 13px; }
+
+.onebot-scope { border: 1px solid var(--border); border-radius: 3px; padding: 12px; }
+.onebot-scope-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.onebot-tag-input { display: flex; min-height: 38px; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 6px; border: 1px solid #cfd6d1; border-radius: 3px; background: white; }
+.onebot-tag-input:focus-within { border-color: var(--accent); }
+.onebot-tag-input input { flex: 1; min-width: 140px; padding: 4px; border: 0; background: transparent; color: #242a27; font-size: 13px; outline: none; }
+.onebot-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 3px; background: #edf2ee; color: #254a36; font-size: 12px; overflow-wrap: anywhere; }
+.onebot-tag button { display: inline-flex; padding: 0 4px; border: 0; border-radius: 2px; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
+.onebot-tag button:hover:not(:disabled) { color: #292f2b; background: #dfe6e1; }
+.onebot-tag button:disabled { cursor: default; opacity: 0.5; }
+
+@media (max-width: 640px) {
+  .onebot-field-grid { grid-template-columns: 1fr; }
+}

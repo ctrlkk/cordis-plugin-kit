@@ -1,0 +1,5 @@
+{
+  "id": "onebot",
+  "name": "OneBot",
+  "description": "通过 OneBot 协议接收 QQ 群聊与私聊消息：外置 OneBot 服务直连，或内置 SnowLuma 自动注入本机 QQ。"
+}

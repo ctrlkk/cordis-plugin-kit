@@ -1,0 +1,5 @@
+{
+  "id": "weixin",
+  "name": "Weixin",
+  "description": "通过微信 iLink Bot API 接收私聊消息，扫码或验证码授权后把回复送回原会话。"
+}

@@ -412,6 +412,49 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  plugins/onebot/client:
+    dependencies:
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+
+  plugins/onebot/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      json-config:
+        specifier: workspace:*
+        version: link:../../../packages/json-config
+      message-contract:
+        specifier: workspace:*
+        version: link:../../../packages/message-contract
+      message-kit:
+        specifier: workspace:*
+        version: link:../../../packages/message-kit
+      onebot:
+        specifier: workspace:*
+        version: link:../../../packages/onebot
+      snowluma:
+        specifier: workspace:*
+        version: link:../../../packages/snowluma
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   plugins/pi-agent/client:
     dependencies:
       cordis-plugin-sdk:
@@ -523,6 +566,49 @@ importers:
       qqbot:
         specifier: workspace:*
         version: link:../../../packages/qqbot
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  plugins/weixin/client:
+    dependencies:
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      qrcode.react:
+        specifier: ^4.2.0
+        version: 4.2.0(react@19.3.1)
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+
+  plugins/weixin/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      json-config:
+        specifier: workspace:*
+        version: link:../../../packages/json-config
+      message-contract:
+        specifier: workspace:*
+        version: link:../../../packages/message-contract
+      message-kit:
+        specifier: workspace:*
+        version: link:../../../packages/message-kit
+      weixin:
+        specifier: workspace:*
+        version: link:../../../packages/weixin
       zod:
         specifier: ^4.6.7
         version: 4.6.7
