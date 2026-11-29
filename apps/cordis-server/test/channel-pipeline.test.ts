@@ -76,6 +76,14 @@ interface QQBotSnapshot {
   dispatch: { connected: boolean; agent: string | null };
 }
 
+interface PiAgentStatus {
+  registered: boolean;
+  agent: string | null;
+  settings: { enabled: boolean };
+  role: string;
+  model: { status: string; error?: string };
+}
+
 interface HostSnapshot {
   plugins: { id: string; name: string; state: string; enabled: boolean; error?: string }[];
 }
@@ -106,6 +114,8 @@ beforeAll(async () => {
   qqApi = createFakeApi();
   vi.stubGlobal("fetch", qqApi.fetch);
   vi.stubGlobal("WebSocket", FakeGateway);
+  // Pi 的模型目录刷新在离线模式下跳过网络请求，假 fetch 只需处理 QQ 接口。
+  process.env.PI_OFFLINE = "1";
   host = await createPluginHost({
     pluginsDir,
     dataDir,
@@ -122,17 +132,48 @@ beforeAll(async () => {
 afterAll(async () => {
   await host?.dispose();
   vi.unstubAllGlobals();
+  delete process.env.PI_OFFLINE;
   // 临时目录体积极小，交给系统清理，避免删除失败或缓慢拖累测试结束。
 });
 
-test("宿主发现并启动两个插件，各自注册了 API", async () => {
+test("宿主发现并启动三个插件，各自注册了 API", async () => {
   const { result } = await call("");
   const plugins = (Array.isArray(result) ? result : []) as HostSnapshot["plugins"];
   const states = Object.fromEntries(plugins.map((plugin) => [plugin.id, plugin]));
   expect(states["message-dispatch"]).toMatchObject({ name: "消息调度", state: "ACTIVE", enabled: true });
   expect(states["qqbot"]).toMatchObject({ name: "QQ Bot", state: "ACTIVE", enabled: true });
-  expect(states["qqbot"]?.error).toBeUndefined();
-  expect(states["message-dispatch"]?.error).toBeUndefined();
+  expect(states["pi-agent"]).toMatchObject({ name: "Pi Agent", state: "ACTIVE", enabled: true });
+  for (const plugin of plugins) expect(plugin.error).toBeUndefined();
+});
+
+test("Pi Agent 默认不接入调度器；启用后成为调度器的 Agent，并在调度器重启后重新注册", async () => {
+  const initial = await call("/pi-agent/");
+  expect(initial.response.status).toBe(200);
+  expect(initial.result).toMatchObject({ registered: false, agent: null, settings: { enabled: false } });
+
+  // 没有凭据与模型配置时，检查给出明确结论而不是让插件出错。
+  const checked = await call("/pi-agent/model/check", "POST");
+  expect(["ok", "error"]).toContain((checked.result as PiAgentStatus).model.status);
+
+  const settings = (initial.result as PiAgentStatus).settings;
+  const enabled = await call("/pi-agent/settings", "PUT", { ...settings, enabled: true });
+  expect(enabled.response.status).toBe(200);
+  expect(enabled.result).toMatchObject({ registered: true, agent: "Pi Agent" });
+  expect(await call("/message-dispatch/").then(({ result }) => (result as { agent: string | null }).agent)).toBe("Pi Agent");
+
+  await call("/message-dispatch/disable", "POST");
+  await call("/message-dispatch/enable", "POST");
+  await vi.waitFor(async () => {
+    expect((await call("/pi-agent/")).result).toMatchObject({ registered: true, agent: "Pi Agent" });
+  });
+
+  const role = await call("/pi-agent/role", "PUT", { role: "你是一只海獭。" });
+  expect((role.result as PiAgentStatus).role).toBe("你是一只海獭。");
+  await call("/pi-agent/role", "PUT", { role: "" });
+  expect((await call("/pi-agent/")).result).toMatchObject({ role: "你是一个乐于助人的助手。" });
+
+  const disabled = await call("/pi-agent/settings", "PUT", { ...settings, enabled: false });
+  expect(disabled.result).toMatchObject({ registered: false, agent: null });
 });
 
 test("QQ Bot 接入调度器：入站消息经防抖合并后由测试 Agent 回复原会话", async () => {

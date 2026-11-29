@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 
-interface Polled<T> {
+export interface Polled<T> {
   data: T | null;
   setData: Dispatch<SetStateAction<T | null>>;
   error: string;
@@ -15,7 +15,7 @@ function messageOf(error: unknown, fallback: string) {
 }
 
 /** 每隔一段时间读取插件状态，并在修改期间暂停轮询。 */
-export function usePolling<T>(apiBase: string, intervalMs = 1000): Polled<T> {
+export function usePluginPolling<T>(apiBase: string, intervalMs = 1000): Polled<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

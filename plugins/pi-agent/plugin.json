@@ -1,0 +1,5 @@
+{
+  "id": "pi-agent",
+  "name": "Pi Agent",
+  "description": "基于 pi coding agent 的对话 Agent：在共享工作区里读写文件、调用工具，接入消息调度并把回复送回渠道。"
+}

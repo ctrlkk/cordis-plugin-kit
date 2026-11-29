@@ -1,0 +1,4 @@
+{
+  "extends": "../../../tsconfig/plugin-server.json",
+  "include": ["src/**/*.ts", "test/**/*.ts", "../shared/**/*.ts"]
+}

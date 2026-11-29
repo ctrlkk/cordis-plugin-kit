@@ -1,7 +1,7 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import type { SubmitEvent } from "react";
 import type { DispatchStatus } from "../../shared/status.ts";
-import { usePolling } from "./use-polling.ts";
+import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (

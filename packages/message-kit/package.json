@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "dayjs": "^1.11.23",
+    "marked": "^18.1.2",
     "message-contract": "workspace:*",
     "utils": "workspace:*"
   }

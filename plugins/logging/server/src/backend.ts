@@ -16,6 +16,7 @@ const displayFields = [
   "event", "messageId", "turnId", "channel", "outcome",
   "messageCount", "durationMs", "debounceMs", "httpStatus", "closeCode", "code",
   "agent", "appId", "enabled", "reason", "url",
+  "toolName", "stopReason", "isError", "error", "attempt", "path", "count", "date", "length", "model", "status",
 ];
 
 function toEntry(record: Message): LogEntry {

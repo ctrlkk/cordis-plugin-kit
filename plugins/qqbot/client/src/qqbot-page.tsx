@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import type { QQBotPublicConfig, QQBotRuntimeStatus, QQBotSnapshot } from "../../shared/status.ts";
 import { TagInput } from "./tag-input.tsx";
-import { usePolling } from "./use-polling.ts";
+import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 
 /** 页面上的编辑草稿；密钥留空表示沿用已保存的值。 */
 interface Draft {
