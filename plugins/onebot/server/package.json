@@ -16,6 +16,7 @@
     "message-kit": "workspace:*",
     "onebot": "workspace:*",
     "snowluma": "workspace:*",
+    "utils": "workspace:*",
     "zod": "^4.6.7"
   }
 }

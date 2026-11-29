@@ -8,6 +8,7 @@
     "./blob": "./src/blob.ts",
     "./fs-file": "./src/fs-file.ts",
     "./path": "./src/path.ts",
+    "./spawn": "./src/spawn.ts",
     "./time": "./src/time.ts",
     "./websocket": "./src/websocket.ts"
   },
