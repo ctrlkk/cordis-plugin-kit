@@ -234,7 +234,20 @@ importers:
 
   packages/json-config: {}
 
-  packages/message-contract: {}
+  packages/message-contract:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+
+  packages/message-kit:
+    dependencies:
+      message-contract:
+        specifier: workspace:*
+        version: link:../message-contract
+      utils:
+        specifier: workspace:*
+        version: link:../utils
 
   packages/onebot:
     dependencies:
@@ -276,7 +289,18 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/utils: {}
+  packages/utils:
+    dependencies:
+      bs58:
+        specifier: ^6.0.0
+        version: 6.0.0
+      mime-types:
+        specifier: ^3.0.2
+        version: 3.0.2
+    devDependencies:
+      '@types/mime-types':
+        specifier: ^3.0.1
+        version: 3.0.1
 
   packages/weixin: {}
 
@@ -338,6 +362,12 @@ importers:
       message-contract:
         specifier: workspace:*
         version: link:../../../packages/message-contract
+      message-kit:
+        specifier: workspace:*
+        version: link:../../../packages/message-kit
+      utils:
+        specifier: workspace:*
+        version: link:../../../packages/utils
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -428,6 +458,9 @@ importers:
       message-contract:
         specifier: workspace:*
         version: link:../../../packages/message-contract
+      message-kit:
+        specifier: workspace:*
+        version: link:../../../packages/message-kit
       qqbot:
         specifier: workspace:*
         version: link:../../../packages/qqbot
@@ -774,6 +807,9 @@ packages:
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
+  '@types/mime-types@3.0.1':
+    resolution: {integrity: sha512-xRMsfuQbnRq1Ef+C+RKaENOxXX87Ygl38W1vDfPHRku02TgQr+Qd8iivLtAMcR0KF5/29xlnFihkTlbqFrGOVQ==}
+
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
@@ -923,6 +959,12 @@ packages:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
 
+  base-x@5.0.1:
+    resolution: {integrity: sha512-M7uio8Zt++eg3jPj+rHMfCC+IuygQHHCOU+IYsVtik6FWjuYpVt/+MRKcgsAMHh8mMFAwnB+Bs+mTrFiXjMzKg==}
+
+  bs58@6.0.0:
+    resolution: {integrity: sha512-PD0wEnEYg6ijszw/u8s+iI3H17cTymlrwkKhDhPZq+Sokl3AU4htyBFTjAeNAlCCmg0f53g6ih3jATyCKftTfw==}
+
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
@@ -1050,6 +1092,14 @@ packages:
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
+
+  mime-db@1.54.0:
+    resolution: {integrity: sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ==}
+    engines: {node: '>= 0.6'}
+
+  mime-types@3.0.2:
+    resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
+    engines: {node: '>=18'}
 
   minipass@7.1.3:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
@@ -1451,6 +1501,8 @@ snapshots:
 
   '@types/estree@1.0.11': {}
 
+  '@types/mime-types@3.0.1': {}
+
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
@@ -1535,6 +1587,12 @@ snapshots:
   '@vitest/spy@5.1.2': {}
 
   assertion-error@2.0.1: {}
+
+  base-x@5.0.1: {}
+
+  bs58@6.0.0:
+    dependencies:
+      base-x: 5.0.1
 
   chai@6.3.0: {}
 
@@ -1644,6 +1702,12 @@ snapshots:
   magic-string@1.4.5:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  mime-db@1.54.0: {}
+
+  mime-types@3.0.2:
+    dependencies:
+      mime-db: 1.54.0
 
   minipass@7.1.3: {}
 

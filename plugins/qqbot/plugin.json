@@ -1,0 +1,5 @@
+{
+  "id": "qqbot",
+  "name": "QQ Bot",
+  "description": "通过 QQ 官方机器人 API 接收群聊和私聊消息，把回复送回原会话。"
+}

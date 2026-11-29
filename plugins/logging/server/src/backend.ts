@@ -15,6 +15,7 @@ const querySchema = z.object({
 const displayFields = [
   "event", "messageId", "turnId", "channel", "outcome",
   "messageCount", "durationMs", "debounceMs", "httpStatus", "closeCode", "code",
+  "agent", "appId", "enabled", "reason", "url",
 ];
 
 function toEntry(record: Message): LogEntry {

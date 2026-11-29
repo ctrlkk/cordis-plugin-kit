@@ -1,0 +1,5 @@
+{
+  "id": "message-dispatch",
+  "name": "消息调度",
+  "description": "按会话收集消息，防抖合并后交给 Agent，并把回复送回原渠道。"
+}

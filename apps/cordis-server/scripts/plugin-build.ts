@@ -87,6 +87,9 @@ export async function backendBuildOptions(options: PluginBuildOptions): Promise<
     ...(pkg ? { external } : { packages: "external" }),
     target: "node24",
     sourcemap: true,
+    // 打进来的 workspace 依赖可能带有 CJS 模块，它们通过 require 加载 Node 内置模块；
+    // ESM 产物没有 require，这里补一个，否则运行时会报 "Dynamic require of X is not supported"。
+    banner: { js: 'import { createRequire as __pluginCreateRequire } from "node:module"; const require = __pluginCreateRequire(import.meta.url);' },
     write: false,
     logLevel: "silent",
   };

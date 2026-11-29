@@ -5,9 +5,20 @@
   "type": "module",
   "exports": {
     "./abort": "./src/abort.ts",
+    "./blob": "./src/blob.ts",
+    "./fs-file": "./src/fs-file.ts",
+    "./path": "./src/path.ts",
+    "./time": "./src/time.ts",
     "./websocket": "./src/websocket.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bs58": "^6.0.0",
+    "mime-types": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/mime-types": "^3.0.1"
   }
 }
