@@ -25,7 +25,15 @@ const MAX_STEPS_PER_PROMPT = 100;
 type FinishTurn = NonNullable<AgentSession["agent"]["finishTurn"]>;
 type TurnDecision = Extract<Awaited<ReturnType<FinishTurn>>, { action: string }>;
 
-const builtInTools = ["read", "write", "edit", "grep", "find", "ls", process.platform === "win32" ? "powershell" : "bash"];
+const builtInTools = [
+  "read",
+  "write",
+  "edit",
+  "grep",
+  "find",
+  "ls",
+  process.platform === "win32" ? "powershell" : "bash",
+];
 
 export interface PiAgentOptions {
   getSettings(): PiAgentSettings;
@@ -201,7 +209,11 @@ export function createPiAgent(options: PiAgentOptions): Agent {
       const unsubscribeSession = session.subscribe((event) => {
         if (event.type === "compaction_start") logger.info("开始压缩 Pi 会话", { event: "compaction.start" });
         if (event.type === "compaction_end") {
-          logger.info("Pi 会话压缩结束", { event: "compaction.end", aborted: event.aborted, error: event.errorMessage });
+          logger.info("Pi 会话压缩结束", {
+            event: "compaction.end",
+            aborted: event.aborted,
+            error: event.errorMessage,
+          });
         }
         if (event.type === "auto_retry_start") {
           logger.warn("Pi 模型请求重试", { event: "model.retry", attempt: event.attempt, error: event.errorMessage });
@@ -211,7 +223,8 @@ export function createPiAgent(options: PiAgentOptions): Agent {
       try {
         await session.bindExtensions({
           mode: "print",
-          onError: (error) => logger.error("工作区扩展运行失败", { event: "extension.run.failed", path: error.extensionPath }),
+          onError: (error) =>
+            logger.error("工作区扩展运行失败", { event: "extension.run.failed", path: error.extensionPath }),
         });
         // 调度器停用时中止本轮：Agent 停止生成，本轮按“已中止”结束而不是失败。
         const abort = () => void session.abort();

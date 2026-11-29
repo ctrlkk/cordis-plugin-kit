@@ -426,10 +426,8 @@ export class OneBotWebSocketClient {
    */
   async request<TData = unknown>(action: string, params: OneBotApiParams = {}, options: RequestOptions = {}) {
     options.signal?.throwIfAborted();
-    await waitWithSignal(
-      this.connect(),
-      options.signal,
-      (signal, alreadyAborted) => alreadyAborted ? signal.reason : abortError(signal),
+    await waitWithSignal(this.connect(), options.signal, (signal, alreadyAborted) =>
+      alreadyAborted ? signal.reason : abortError(signal),
     );
     options.signal?.throwIfAborted();
 

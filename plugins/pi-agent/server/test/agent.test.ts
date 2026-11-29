@@ -148,7 +148,10 @@ test("把序列化后的输入传给 prompt，工具循环中插入新消息，�
       model: expect.objectContaining({ contextWindow: 10000 }),
       thinkingLevel: "low",
       tools: expect.arrayContaining(["read", "edit", "grep", "find", "ls", shellTool, "view_image", "send_file"]),
-      customTools: expect.arrayContaining([expect.objectContaining({ name: "view_image" }), expect.objectContaining({ name: "send_file" })]),
+      customTools: expect.arrayContaining([
+        expect.objectContaining({ name: "view_image" }),
+        expect.objectContaining({ name: "send_file" }),
+      ]),
     }),
   );
   expect(mocks.resourceLoader).toHaveBeenCalledWith(

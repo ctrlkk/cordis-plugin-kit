@@ -81,7 +81,11 @@ export async function createPluginHost(options: HostOptions) {
 
   function log(
     message: string,
-    { level = "info", pluginId, summary = message }: {
+    {
+      level = "info",
+      pluginId,
+      summary = message,
+    }: {
       level?: "info" | "warn" | "error";
       pluginId?: string;
       summary?: string;
@@ -132,7 +136,9 @@ export async function createPluginHost(options: HostOptions) {
     record.clientBuildError = result.error;
     if (result.error) {
       log(`「${record.manifest.name}」前端构建失败：${result.error}`, {
-        level: "warn", pluginId: record.manifest.id, summary: "插件前端构建失败",
+        level: "warn",
+        pluginId: record.manifest.id,
+        summary: "插件前端构建失败",
       });
     } else {
       log(`「${record.manifest.name}」前端资源已就绪`, { pluginId: record.manifest.id });
@@ -157,7 +163,8 @@ export async function createPluginHost(options: HostOptions) {
       if (disposed || content === shellArtifactContent) return;
       shellArtifactContent = content;
       log(`应用壳产物 ${shellArtifactFile} 读取失败：${message}`, {
-        level: "warn", summary: "应用壳产物读取失败",
+        level: "warn",
+        summary: "应用壳产物读取失败",
       });
     }
   }
@@ -196,7 +203,9 @@ export async function createPluginHost(options: HostOptions) {
       // 单个插件失败不会阻止其他插件启动；保留 Fiber，允许用户停用并清理。
       record.error = error instanceof Error ? error.message : String(error);
       log(`「${record.manifest.name}」加载失败：${record.error}`, {
-        level: "error", pluginId: id, summary: "插件后端加载失败",
+        level: "error",
+        pluginId: id,
+        summary: "插件后端加载失败",
       });
     }
   }
@@ -233,7 +242,9 @@ export async function createPluginHost(options: HostOptions) {
         const previous = records.get(entry.name);
         if (previous) discovered.set(entry.name, previous);
         log(`无法发现插件 ${entry.name}：${error instanceof Error ? error.message : String(error)}`, {
-          level: "warn", pluginId: entry.name, summary: "无法发现插件",
+          level: "warn",
+          pluginId: entry.name,
+          summary: "无法发现插件",
         });
       }
     }
@@ -416,9 +427,11 @@ export async function createPluginHost(options: HostOptions) {
         }
       })
         .catch((error) => {
-          if (!disposed) log(`产物检测失败：${error instanceof Error ? error.message : String(error)}`, {
-            level: "warn", summary: "产物检测失败",
-          });
+          if (!disposed)
+            log(`产物检测失败：${error instanceof Error ? error.message : String(error)}`, {
+              level: "warn",
+              summary: "产物检测失败",
+            });
         })
         .finally(scheduleArtifactCheck);
     }, 250);

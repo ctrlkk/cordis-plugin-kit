@@ -28,6 +28,8 @@ export function serve(host: Awaited<ReturnType<typeof createPluginHost>>, port: 
   server.listen(port, hostname, () => {
     const address = server.address();
     const urlHost = hostname.includes(":") ? `[${hostname}]` : hostname;
-    host.logger.info(`插件宿主已启动：http://${urlHost}:${typeof address === "object" && address ? address.port : port}`);
+    host.logger.info(
+      `插件宿主已启动：http://${urlHost}:${typeof address === "object" && address ? address.port : port}`,
+    );
   });
 }

@@ -25,13 +25,16 @@ test("调用方可以区分等待开始前和等待期间的取消原因", async
   function getAbortReason(signal: AbortSignal, alreadyAborted: boolean) {
     return alreadyAborted ? signal.reason : new DOMException("取消等待", "AbortError");
   }
-  await expect(waitWithSignal(Promise.resolve("已完成"), AbortSignal.abort(reason), getAbortReason))
-    .rejects.toBe(reason);
+  await expect(waitWithSignal(Promise.resolve("已完成"), AbortSignal.abort(reason), getAbortReason)).rejects.toBe(
+    reason,
+  );
 
   const task = Promise.withResolvers<void>();
   const controller = new AbortController();
-  const waiting = expect(waitWithSignal(task.promise, controller.signal, getAbortReason))
-    .rejects.toMatchObject({ name: "AbortError", message: "取消等待" });
+  const waiting = expect(waitWithSignal(task.promise, controller.signal, getAbortReason)).rejects.toMatchObject({
+    name: "AbortError",
+    message: "取消等待",
+  });
   controller.abort(reason);
   await waiting;
   task.reject(new Error("共享任务随后失败"));

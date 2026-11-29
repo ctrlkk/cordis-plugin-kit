@@ -24,9 +24,7 @@ export interface AgentRunInput {
   sessionId: string;
   input: AgentInput;
   onReply: (output: ReplyOutput) => Promise<void>;
-  sendFile?:
-    | ((filePath: string, fileName: string, signal?: AbortSignal) => Promise<unknown>)
-    | undefined;
+  sendFile?: ((filePath: string, fileName: string, signal?: AbortSignal) => Promise<unknown>) | undefined;
   /** 运行期间到达的新消息；没有时返回 undefined。 */
   nextPrompt: () => Promise<AgentInput | undefined>;
   /** 调度器停用时中止；Agent 应尽快结束本轮并停止回复。 */

@@ -4,26 +4,29 @@ import { dayjs } from "message-kit";
 import { renderPiInput } from "../src/pi-input.ts";
 
 test("保留消息结构、媒体占位和引用身份，并转义属性", () => {
-  const result = renderPiInput({
-    messages: [
-      {
-        sender: { id: 'u&"', nickname: "用户<一>" },
-        time: dayjs("2026-11-29T09:05:00").toDate(),
-        content: [
-          { type: "text", text: "看看" },
-          { type: "mention", userId: "u2", nickname: "小明" },
-          { type: "image", path: "cache/test.png" },
-          { type: "audio" },
-          {
-            type: "reply",
-            sender: { nickname: '原&"作者' },
-            content: [{ type: "reply", content: [{ type: "text", text: "引用内容" }] }],
-          },
-          { type: "card", json: '{"title":"卡片"}' },
-        ],
-      },
-    ],
-  }, dayjs("2026-11-29T12:00:00"));
+  const result = renderPiInput(
+    {
+      messages: [
+        {
+          sender: { id: 'u&"', nickname: "用户<一>" },
+          time: dayjs("2026-11-29T09:05:00").toDate(),
+          content: [
+            { type: "text", text: "看看" },
+            { type: "mention", userId: "u2", nickname: "小明" },
+            { type: "image", path: "cache/test.png" },
+            { type: "audio" },
+            {
+              type: "reply",
+              sender: { nickname: '原&"作者' },
+              content: [{ type: "reply", content: [{ type: "text", text: "引用内容" }] }],
+            },
+            { type: "card", json: '{"title":"卡片"}' },
+          ],
+        },
+      ],
+    },
+    dayjs("2026-11-29T12:00:00"),
+  );
   expect(result).toContain('user_id="u&amp;&quot;"');
   expect(result).toContain('nickname="用户&lt;一&gt;"');
   expect(result).toContain('date="上午 09:05"');
@@ -39,9 +42,16 @@ test("按顺序分隔批次消息，忽略空引用，跨日显示日期", () =>
         {
           sender: { id: "1", nickname: "甲" },
           time: dayjs("2026-11-28T21:30:00").toDate(),
-          content: [{ type: "reply", content: [] }, { type: "text", text: "第一条" }],
+          content: [
+            { type: "reply", content: [] },
+            { type: "text", text: "第一条" },
+          ],
         },
-        { sender: { id: "2", nickname: "乙" }, time: dayjs("2026-11-29T15:30:00").toDate(), content: [{ type: "video" }] },
+        {
+          sender: { id: "2", nickname: "乙" },
+          time: dayjs("2026-11-29T15:30:00").toDate(),
+          content: [{ type: "video" }],
+        },
       ],
     },
     dayjs("2026-11-29T12:00:00"),

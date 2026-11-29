@@ -52,9 +52,15 @@ test("文件不存在或下载失败时，不返回待发送媒体", async () =>
   const media = createReplyMedia(createWorkspace(join(directory, "workspace")));
   const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
   vi.stubGlobal("fetch", fetch);
-  await expect(media.openMedia({ type: "video", href: "missing.mp4", raw: "![](missing.mp4)" })).resolves.toBeUndefined();
   await expect(
-    media.openMedia({ type: "video", href: "https://example.com/missing.mp4", raw: "![](https://example.com/missing.mp4)" }),
+    media.openMedia({ type: "video", href: "missing.mp4", raw: "![](missing.mp4)" }),
+  ).resolves.toBeUndefined();
+  await expect(
+    media.openMedia({
+      type: "video",
+      href: "https://example.com/missing.mp4",
+      raw: "![](https://example.com/missing.mp4)",
+    }),
   ).resolves.toBeUndefined();
 });
 

@@ -7,19 +7,42 @@ const outcomeLabels: Record<RunOutcome, string> = { completed: "已完成", fail
 
 function ModelBadge({ model }: { model: ModelCheck }) {
   const label =
-    model.status === "ok" ? "模型可用" : model.status === "error" ? "模型配置有误" : model.status === "checking" ? "检查中…" : "未检查";
-  return <span className={`pi-badge ${model.status === "ok" ? "ready" : model.status === "error" ? "failed" : model.status === "checking" ? "pending" : ""}`}>{label}</span>;
+    model.status === "ok"
+      ? "模型可用"
+      : model.status === "error"
+        ? "模型配置有误"
+        : model.status === "checking"
+          ? "检查中…"
+          : "未检查";
+  return (
+    <span
+      className={`pi-badge ${model.status === "ok" ? "ready" : model.status === "error" ? "failed" : model.status === "checking" ? "pending" : ""}`}
+    >
+      {label}
+    </span>
+  );
 }
 
 function FileState({ state }: { state: { path: string; exists: boolean } }) {
   return (
     <li>
-      <code>{state.path}</code> <span className={state.exists ? "pi-ok" : "pi-missing"}>{state.exists ? "已就位" : "缺失"}</span>
+      <code>{state.path}</code>{" "}
+      <span className={state.exists ? "pi-ok" : "pi-missing"}>{state.exists ? "已就位" : "缺失"}</span>
     </li>
   );
 }
 
-function Toggle({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange(checked: boolean): void }) {
+function Toggle({
+  checked,
+  label,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  disabled?: boolean;
+  onChange(checked: boolean): void;
+}) {
   return (
     <button
       type="button"
@@ -42,7 +65,7 @@ export function PiAgentPage({ apiBase }: SlotProps) {
   const [enabled, setEnabled] = useState<{ base: string; value: boolean } | null>(null);
   const base = data ? JSON.stringify(data.settings) : "";
   // 草稿基于某一份服务端快照；快照变化时丢弃未保存的开关修改。
-  const enabledDraft = enabled && enabled.base === base ? enabled.value : data?.settings.enabled ?? false;
+  const enabledDraft = enabled && enabled.base === base ? enabled.value : (data?.settings.enabled ?? false);
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,13 +156,15 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               )}
               {data.model.status === "ok" && data.model.model && (
                 <p className="pi-notice ready">
-                  模型 {data.model.model.provider}/{data.model.model.id} 可用，上下文窗口 {data.model.model.contextWindow}，输入：{data.model.model.input.join("、")}
+                  模型 {data.model.model.provider}/{data.model.model.id} 可用，上下文窗口{" "}
+                  {data.model.model.contextWindow}，输入：{data.model.model.input.join("、")}
                   {data.model.model.auth ? `，凭据：${data.model.model.auth}` : ""}。
                 </p>
               )}
               {data.lastRun && (
                 <p className="muted">
-                  最近一轮：{outcomeLabels[data.lastRun.outcome]}，{new Date(data.lastRun.at).toLocaleTimeString()}，耗时 {Math.round(data.lastRun.durationMs / 1000)} 秒
+                  最近一轮：{outcomeLabels[data.lastRun.outcome]}，{new Date(data.lastRun.at).toLocaleTimeString()}
+                  ，耗时 {Math.round(data.lastRun.durationMs / 1000)} 秒
                 </p>
               )}
               <div>
@@ -157,7 +182,8 @@ export function PiAgentPage({ apiBase }: SlotProps) {
                     工作区：<code>{data.workspace.root}</code>
                   </p>
                   <p className="muted">
-                    扩展（放在工作区的 .pi/extensions）：{data.workspace.extensions.length ? data.workspace.extensions.join("、") : "无"}
+                    扩展（放在工作区的 .pi/extensions）：
+                    {data.workspace.extensions.length ? data.workspace.extensions.join("、") : "无"}
                   </p>
                   <p className="muted">工具：{data.tools.join("、")}</p>
                 </div>
@@ -196,23 +222,55 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               <div className="pi-field-grid">
                 <label className="field">
                   <span>单条消息最大长度</span>
-                  <input name="splitter.max_length" type="number" defaultValue={data.settings.splitter.max_length} min={1} required disabled={busy} />
+                  <input
+                    name="splitter.max_length"
+                    type="number"
+                    defaultValue={data.settings.splitter.max_length}
+                    min={1}
+                    required
+                    disabled={busy}
+                  />
                 </label>
                 <label className="field">
                   <span>最多句数</span>
-                  <input name="splitter.max_sentence_num" type="number" defaultValue={data.settings.splitter.max_sentence_num} min={1} required disabled={busy} />
+                  <input
+                    name="splitter.max_sentence_num"
+                    type="number"
+                    defaultValue={data.settings.splitter.max_sentence_num}
+                    min={1}
+                    required
+                    disabled={busy}
+                  />
                 </label>
                 <label className="field">
                   <span>最多拆分条数</span>
-                  <input name="splitter.max_split_num" type="number" defaultValue={data.settings.splitter.max_split_num} min={1} max={100} required disabled={busy} />
+                  <input
+                    name="splitter.max_split_num"
+                    type="number"
+                    defaultValue={data.settings.splitter.max_split_num}
+                    min={1}
+                    max={100}
+                    required
+                    disabled={busy}
+                  />
                 </label>
               </div>
               <label className="pi-check">
-                <input name="splitter.enable" type="checkbox" defaultChecked={data.settings.splitter.enable} disabled={busy} />
+                <input
+                  name="splitter.enable"
+                  type="checkbox"
+                  defaultChecked={data.settings.splitter.enable}
+                  disabled={busy}
+                />
                 <span>把长回复拆成多条消息</span>
               </label>
               <label className="pi-check">
-                <input name="splitter.remove_bracketed_narration" type="checkbox" defaultChecked={data.settings.splitter.remove_bracketed_narration} disabled={busy} />
+                <input
+                  name="splitter.remove_bracketed_narration"
+                  type="checkbox"
+                  defaultChecked={data.settings.splitter.remove_bracketed_narration}
+                  disabled={busy}
+                />
                 <span>移除括号旁白，例如（轻声）</span>
               </label>
             </form>
@@ -228,7 +286,14 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               </button>
             </div>
             <form id="pi-role" key={data.role} onSubmit={(event) => void saveRole(event)}>
-              <textarea className="pi-role" name="role" defaultValue={data.role} rows={12} spellCheck={false} disabled={busy} />
+              <textarea
+                className="pi-role"
+                name="role"
+                defaultValue={data.role}
+                rows={12}
+                spellCheck={false}
+                disabled={busy}
+              />
             </form>
           </section>
         </>

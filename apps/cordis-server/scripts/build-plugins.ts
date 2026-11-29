@@ -3,12 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clientArtifactFile } from "cordis-plugin-sdk/artifacts";
 import { buildPluginClient } from "./client-build.ts";
-import {
-  buildPluginBackend,
-  pluginDirectories,
-  publishPluginManifest,
-  readPluginSource,
-} from "./plugin-build.ts";
+import { buildPluginBackend, pluginDirectories, publishPluginManifest, readPluginSource } from "./plugin-build.ts";
 
 const pluginsDir = fileURLToPath(new URL("../../../plugins/", import.meta.url));
 const outDir = fileURLToPath(new URL("../dist/plugins/", import.meta.url));
@@ -48,8 +43,14 @@ for (const id of ids) {
     }
     // 单独构建一侧时，只有另一侧的产物也存在才发布完整插件清单。
     const ready = await Promise.all([
-      access(join(target, "backend.js")).then(() => true, () => false),
-      access(join(target, clientArtifactFile)).then(() => true, () => false),
+      access(join(target, "backend.js")).then(
+        () => true,
+        () => false,
+      ),
+      access(join(target, clientArtifactFile)).then(
+        () => true,
+        () => false,
+      ),
     ]);
     if (ready.every(Boolean)) await publishPluginManifest(source, target);
     console.log(`已构建插件 ${id}${part ? `（${part}）` : ""}`);

@@ -31,7 +31,11 @@ class FakeGateway extends EventTarget {
     this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(payload) }));
   }
 
-  group(id: string, content = id, event: "GROUP_MESSAGE_CREATE" | "GROUP_AT_MESSAGE_CREATE" = "GROUP_AT_MESSAGE_CREATE") {
+  group(
+    id: string,
+    content = id,
+    event: "GROUP_MESSAGE_CREATE" | "GROUP_AT_MESSAGE_CREATE" = "GROUP_AT_MESSAGE_CREATE",
+  ) {
     this.emit({
       op: 0,
       t: event,
@@ -207,7 +211,10 @@ test("私聊消息使用发送者作为会话，图片附件转为图片片段",
     sessionId: "qqbot:private:user",
     ctx: { conversationType: "private" },
     message: {
-      unifiedMessages: [{ type: "text", text: "看看这个" }, { type: "image", data: { url: "https://example.test/a.png" } }],
+      unifiedMessages: [
+        { type: "text", text: "看看这个" },
+        { type: "image", data: { url: "https://example.test/a.png" } },
+      ],
     },
   });
   harness.channel.stop();

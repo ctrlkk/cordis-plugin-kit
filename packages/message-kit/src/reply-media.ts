@@ -45,7 +45,9 @@ export function createReplyMedia(workspace: Workspace): ReplyMedia {
       signal?.throwIfAborted();
       try {
         const filePath =
-          part.type === "sticker" ? await workspace.resolveStickerPath(part.name) : await resolveMediaPath(workspace, part, signal);
+          part.type === "sticker"
+            ? await workspace.resolveStickerPath(part.name)
+            : await resolveMediaPath(workspace, part, signal);
         if (filePath) return { filePath, fileName: basename(filePath), file: await createFsFile(filePath) };
       } catch {
         signal?.throwIfAborted();

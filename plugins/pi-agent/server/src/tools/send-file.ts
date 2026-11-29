@@ -49,7 +49,10 @@ export function sendFileTool(sendFile: SendFile, workspace: string, log: Logger)
         await sendFile(candidate, fileName, signal);
         return toolResult({ sent: true, file_name: fileName, size_bytes: info.size });
       } catch (error) {
-        log.error("发送文件失败", { event: "send_file.failed", reason: error instanceof Error ? error.message : String(error) });
+        log.error("发送文件失败", {
+          event: "send_file.failed",
+          reason: error instanceof Error ? error.message : String(error),
+        });
         return toolResult({ error: error instanceof Error ? error.message : "未知错误" });
       }
     },

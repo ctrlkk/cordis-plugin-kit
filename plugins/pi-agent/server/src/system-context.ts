@@ -49,7 +49,12 @@ export async function injectSystemContext(session: ContextSession, options: Syst
   }
   if (state?.stickers_hash !== stickersHash) {
     options.logger.info("贴纸上下文更新", { event: "context.stickers", count: stickersContext.stickers.length });
-    updates.push("<stickers_update>", "以下内容替换此前的完整贴纸上下文。", stickersContext.content, "</stickers_update>");
+    updates.push(
+      "<stickers_update>",
+      "以下内容替换此前的完整贴纸上下文。",
+      stickersContext.content,
+      "</stickers_update>",
+    );
   }
   if (state?.memory_hash !== memoryHash) {
     options.logger.info("长期记忆上下文更新", { event: "context.memory" });

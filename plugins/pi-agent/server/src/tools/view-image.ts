@@ -78,7 +78,10 @@ export function viewImageTool(
         requestSignal.throwIfAborted();
       } catch (error) {
         signal?.throwIfAborted();
-        log.warn("图片描述请求失败", { event: "view_image.failed", reason: error instanceof Error ? error.message : String(error) });
+        log.warn("图片描述请求失败", {
+          event: "view_image.failed",
+          reason: error instanceof Error ? error.message : String(error),
+        });
         throw new Error(timeout.aborted ? "图片描述请求超时" : "模型未能描述图片，请检查模型是否支持图片输入");
       }
 

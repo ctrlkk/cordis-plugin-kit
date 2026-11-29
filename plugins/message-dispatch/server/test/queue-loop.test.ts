@@ -155,7 +155,9 @@ describe("群聊媒体预处理", () => {
 
   test("关闭群聊预处理时私聊仍立即处理媒体", () => {
     const { loop, download } = createHarness(agent, { preprocess_group_media: false });
-    loop.getBot("private:eager").enqueue(createImageMessage("https://example.test/private.png", true), createContext("private"));
+    loop
+      .getBot("private:eager")
+      .enqueue(createImageMessage("https://example.test/private.png", true), createContext("private"));
 
     expect(download).toHaveBeenCalledExactlyOnceWith(
       "https://example.test/private.png",
@@ -177,7 +179,10 @@ describe("群聊媒体预处理", () => {
 
     expect(download).toHaveBeenCalledExactlyOnceWith(url, expect.objectContaining({ limit }));
     // 图片路径相对 Agent 工作目录；其余媒体保留绝对路径。
-    const path = kind === "image" ? `cache/${encodeURIComponent(url)}.png` : `${workspace.root}/cache/${encodeURIComponent(url)}.png`;
+    const path =
+      kind === "image"
+        ? `cache/${encodeURIComponent(url)}.png`
+        : `${workspace.root}/cache/${encodeURIComponent(url)}.png`;
     expect(agentRun.mock.calls[0]?.[0].input.messages[0]?.content).toEqual([
       { type: "text", text: "看看这个" },
       { type: kind, path },

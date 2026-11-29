@@ -173,7 +173,9 @@ export function createStickerStore(stickersDir: string) {
       );
       stickers.sort((left, right) => left.name.localeCompare(right.name));
       const list = stickers.length
-        ? stickers.map(({ name, description }) => `<sticker>\n<name>${name}</name>\n${description}\n</sticker>`).join("\n")
+        ? stickers
+            .map(({ name, description }) => `<sticker>\n<name>${name}</name>\n${description}\n</sticker>`)
+            .join("\n")
         : "[暂无贴纸资源]";
       return { stickers, content: `<stickers>\n${STICKER_PROMPT}\n${list}\n</stickers>` };
     },

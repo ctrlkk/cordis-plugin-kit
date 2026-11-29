@@ -24,9 +24,10 @@ export interface QQBotCredentials {
 
 export type QQBotConversationType = "c2c" | "group";
 
-export type QQBotMessageEvent = typeof QQBotGatewayEvent[
-  "C2C_MESSAGE_CREATE" | "GROUP_AT_MESSAGE_CREATE" | "GROUP_MESSAGE_CREATE"
-];
+export type QQBotMessageEvent = (typeof QQBotGatewayEvent)[
+  | "C2C_MESSAGE_CREATE"
+  | "GROUP_AT_MESSAGE_CREATE"
+  | "GROUP_MESSAGE_CREATE"];
 
 export interface QQBotReplyTarget {
   scope: QQBotConversationType;

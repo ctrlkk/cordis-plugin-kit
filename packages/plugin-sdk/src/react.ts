@@ -54,9 +54,7 @@ export function usePluginPolling<T>(apiBase: string, intervalMs = 1000): Polled<
     try {
       const response = await fetch(`${apiBase}${path}`, {
         method,
-        ...(body === undefined
-          ? {}
-          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
       });
       const result: T | null = await response.json().catch(() => null);
       if (!response.ok) {

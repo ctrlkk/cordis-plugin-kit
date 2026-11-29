@@ -35,11 +35,7 @@ function separateStickers(groups: readonly (readonly MessagePart[])[]) {
  * @param ctx 回复上下文。
  * @param options 回复交付选项。
  */
-export async function deliverReply(
-  output: ReplyOutput,
-  ctx: ChannelReplyContext,
-  options: ReplyDeliveryOptions = {},
-) {
+export async function deliverReply(output: ReplyOutput, ctx: ChannelReplyContext, options: ReplyDeliveryOptions = {}) {
   const groups = separateStickers(options.resolveMentions ? options.resolveMentions(output.groups) : output.groups);
   const delayMs = options.delayMs ?? 500;
   for (const parts of groups) {

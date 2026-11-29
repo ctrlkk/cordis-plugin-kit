@@ -154,7 +154,8 @@ export function createQQBotChannel(options: QQBotChannelOptions) {
         platform: "qqbot",
         conversationType: inbound.kind === "group" ? "group" : "private",
         selfId: appId,
-        reply: async (parts) => await replyWithSeparateMedia(parts, (part) => sendPart(client, inbound, dispatch.replyMedia, part)),
+        reply: async (parts) =>
+          await replyWithSeparateMedia(parts, (part) => sendPart(client, inbound, dispatch.replyMedia, part)),
         sendFile: async (filePath, fileName, signal) =>
           await client.sendFile(inbound.replyTarget, filePath, fileName, signal),
         setTyping: async () => {

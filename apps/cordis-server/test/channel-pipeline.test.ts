@@ -60,7 +60,8 @@ function createFakeApi() {
   const sent: SentMessage[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const url = new URL(String(input));
-    if (url.pathname === "/app/getAppAccessToken") return Response.json({ access_token: "test-token", expires_in: 7200 });
+    if (url.pathname === "/app/getAppAccessToken")
+      return Response.json({ access_token: "test-token", expires_in: 7200 });
     if (url.pathname === "/gateway") return Response.json({ url: "wss://gateway.invalid/" });
     if (url.pathname.endsWith("/messages")) {
       sent.push({ path: url.pathname, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
@@ -95,9 +96,7 @@ let qqApi: ReturnType<typeof createFakeApi>;
 async function call(path: string, method = "GET", body?: unknown) {
   const response = await host.app.request(`/api/plugins${path}`, {
     method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   const result: unknown = await response.json().catch(() => null);
   return { response, result };
@@ -159,7 +158,9 @@ test("Pi Agent 默认不接入调度器；启用后成为调度器的 Agent，�
   const enabled = await call("/pi-agent/settings", "PUT", { ...settings, enabled: true });
   expect(enabled.response.status).toBe(200);
   expect(enabled.result).toMatchObject({ registered: true, agent: "Pi Agent" });
-  expect(await call("/message-dispatch/").then(({ result }) => (result as { agent: string | null }).agent)).toBe("Pi Agent");
+  expect(await call("/message-dispatch/").then(({ result }) => (result as { agent: string | null }).agent)).toBe(
+    "Pi Agent",
+  );
 
   await call("/message-dispatch/disable", "POST");
   await call("/message-dispatch/enable", "POST");
@@ -177,14 +178,21 @@ test("Pi Agent 默认不接入调度器；启用后成为调度器的 Agent，�
 });
 
 test("QQ Bot 接入调度器：入站消息经防抖合并后由测试 Agent 回复原会话", async () => {
-  const configured = await call("/qqbot/config", "PUT", { enabled: true, app_id: "app", app_secret: "secret", admins: [] });
+  const configured = await call("/qqbot/config", "PUT", {
+    enabled: true,
+    app_id: "app",
+    app_secret: "secret",
+    admins: [],
+  });
   expect(configured.response.status).toBe(200);
   expect((configured.result as QQBotSnapshot).runtime.status).toBe("connecting");
 
   await call("/message-dispatch/settings", "PUT", { debounce_ms: 1000, max_queue: 10, preprocess_group_media: true });
   await call("/message-dispatch/test-agent", "POST");
 
-  await vi.waitFor(async () => expect(await qqbotState()).toMatchObject({ runtime: { status: "ready" } }), { timeout: 5000 });
+  await vi.waitFor(async () => expect(await qqbotState()).toMatchObject({ runtime: { status: "ready" } }), {
+    timeout: 5000,
+  });
   const snapshot = await qqbotState();
   expect(snapshot.dispatch.connected).toBe(true);
   expect(snapshot.dispatch.agent).toEqual(expect.any(String));

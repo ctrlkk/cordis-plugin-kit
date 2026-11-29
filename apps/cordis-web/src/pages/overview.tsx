@@ -26,18 +26,17 @@ export function Overview({
   return (
     <section aria-labelledby="plugins-heading">
       <div className="section-heading">
-        <h2 id="plugins-heading">插件 <span>{plugins.length}</span></h2>
-        <button
-          type="button"
-          className="text-button"
-          disabled={loading || busy}
-          onClick={() => void refresh(true)}
-        >
+        <h2 id="plugins-heading">
+          插件 <span>{plugins.length}</span>
+        </h2>
+        <button type="button" className="text-button" disabled={loading || busy} onClick={() => void refresh(true)}>
           {loading ? "刷新中…" : "刷新"}
         </button>
       </div>
       {loading && plugins.length === 0 ? (
-        <div className="empty-state" aria-live="polite">正在加载插件…</div>
+        <div className="empty-state" aria-live="polite">
+          正在加载插件…
+        </div>
       ) : plugins.length === 0 ? (
         <div className="empty-state">
           <h3>还没有插件</h3>

@@ -66,7 +66,8 @@ export function TagInput({
         disabled={disabled}
         onChange={(event) => {
           // 输入过程中带分隔符时直接落成标签，否则保留为正在输入的文本。
-          if (textToList(event.target.value).length > 1 || /[,，]/.test(event.target.value)) addTags(event.target.value);
+          if (textToList(event.target.value).length > 1 || /[,，]/.test(event.target.value))
+            addTags(event.target.value);
           else setInput(event.target.value);
         }}
         onKeyDown={handleKeyDown}

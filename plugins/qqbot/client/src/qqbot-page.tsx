@@ -34,8 +34,17 @@ function sameDraft(a: Draft, b: Draft) {
 }
 
 function StatusBadge({ status, enabled }: { status: QQBotRuntimeStatus; enabled: boolean }) {
-  const tone = status === "ready" ? "ready" : status === "waiting_qr" || status === "connecting" ? "pending" : status === "failed" ? "failed" : "";
-  return <span className={`qqbot-badge ${tone}`}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</span>;
+  const tone =
+    status === "ready"
+      ? "ready"
+      : status === "waiting_qr" || status === "connecting"
+        ? "pending"
+        : status === "failed"
+          ? "failed"
+          : "";
+  return (
+    <span className={`qqbot-badge ${tone}`}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</span>
+  );
 }
 
 function Switch({
@@ -67,7 +76,15 @@ function Switch({
   );
 }
 
-function AuthorizationPanel({ snapshot, busy, onRelogin }: { snapshot: QQBotSnapshot; busy: boolean; onRelogin(): void }) {
+function AuthorizationPanel({
+  snapshot,
+  busy,
+  onRelogin,
+}: {
+  snapshot: QQBotSnapshot;
+  busy: boolean;
+  onRelogin(): void;
+}) {
   const { runtime, enabled, app_id, has_secret } = snapshot;
 
   if (!enabled && runtime.status === "idle") {
@@ -131,7 +148,9 @@ function DispatchNotice({ connected, agent }: { connected: boolean; agent: strin
   }
   return (
     <p className="qqbot-notice ready" role="status">
-      {agent ? `消息将交给「消息调度」处理，当前接入的 Agent：${agent}。` : "已接入「消息调度」，当前尚无 Agent 注册，消息会留在队列中等待。"}
+      {agent
+        ? `消息将交给「消息调度」处理，当前接入的 Agent：${agent}。`
+        : "已接入「消息调度」，当前尚无 Agent 注册，消息会留在队列中等待。"}
     </p>
   );
 }

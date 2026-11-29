@@ -129,7 +129,17 @@ export default {
           auth: { path: files.auth, exists: existsSync(files.auth) },
         },
         workspace: { root: workspace?.root ?? "", extensions: await extensions() },
-        tools: ["read", "write", "edit", "grep", "find", "ls", process.platform === "win32" ? "powershell" : "bash", "view_image", "send_file"],
+        tools: [
+          "read",
+          "write",
+          "edit",
+          "grep",
+          "find",
+          "ls",
+          process.platform === "win32" ? "powershell" : "bash",
+          "view_image",
+          "send_file",
+        ],
         lastRun,
       };
     }

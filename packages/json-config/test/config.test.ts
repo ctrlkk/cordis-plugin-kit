@@ -40,10 +40,12 @@ test("首次读取使用默认值，更新从最新配置开始并隔离快照",
   }
   expect(createJsonConfig(options).get()).toEqual({ queue: { capacity: 12 } });
 
-  expect(() => config.update((current) => {
-    current.queue.capacity = 0;
-    return current;
-  })).toThrow("队列容量须为正整数。");
+  expect(() =>
+    config.update((current) => {
+      current.queue.capacity = 0;
+      return current;
+    }),
+  ).toThrow("队列容量须为正整数。");
   expect(config.get()).toEqual({ queue: { capacity: 12 } });
   expect(JSON.parse(readFileSync(options.file, "utf8"))).toEqual({ queue: { capacity: 12 } });
 });

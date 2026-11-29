@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { thinkingLevels, type ModelSelection, type PiAgentSettings, type SplitterSettings } from "../../shared/status.ts";
+import {
+  thinkingLevels,
+  type ModelSelection,
+  type PiAgentSettings,
+  type SplitterSettings,
+} from "../../shared/status.ts";
 
 const modelSchema = z.object({
   provider: z.string().trim().min(1).max(128),
@@ -33,4 +38,3 @@ export const defaults: PiAgentSettings = {
     remove_bracketed_narration: true,
   },
 };
-

@@ -8,15 +8,41 @@ import { type LogEntry, type LogPage, logLevels } from "../../shared/logs.ts";
 const querySchema = z.object({
   source: z.string().max(200).optional(),
   level: z.enum(logLevels).optional(),
-  after: z.string().regex(/^[a-f0-9-]{36}:\d{1,16}$/).optional(),
+  after: z
+    .string()
+    .regex(/^[a-f0-9-]{36}:\d{1,16}$/)
+    .optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
 
 const displayFields = [
-  "event", "messageId", "turnId", "channel", "outcome",
-  "messageCount", "durationMs", "debounceMs", "httpStatus", "closeCode", "code",
-  "agent", "appId", "enabled", "reason", "url",
-  "toolName", "stopReason", "isError", "error", "attempt", "path", "count", "date", "length", "model", "status",
+  "event",
+  "messageId",
+  "turnId",
+  "channel",
+  "outcome",
+  "messageCount",
+  "durationMs",
+  "debounceMs",
+  "httpStatus",
+  "closeCode",
+  "code",
+  "agent",
+  "appId",
+  "enabled",
+  "reason",
+  "url",
+  "toolName",
+  "stopReason",
+  "isError",
+  "error",
+  "attempt",
+  "path",
+  "count",
+  "date",
+  "length",
+  "model",
+  "status",
 ];
 
 function toEntry(record: Message): LogEntry {
@@ -58,11 +84,14 @@ export default {
       const buffer = logger.buffer;
       const latest = buffer.at(-1)?.sn ?? 0;
       const oldest = buffer[0]?.sn ?? 1;
-      const reset = previousGeneration !== generation || since > latest ||
+      const reset =
+        previousGeneration !== generation ||
+        since > latest ||
         (buffer.length >= logger.bufferSize && since < oldest - 1);
       const sources = [...new Set(buffer.map((record) => record.name))].sort();
-      const matches = buffer.filter((record) =>
-        (reset || record.sn > since) && (!source || record.name === source) && (!level || record.type === level)
+      const matches = buffer.filter(
+        (record) =>
+          (reset || record.sn > since) && (!source || record.name === source) && (!level || record.type === level),
       );
       const records = reset ? matches.slice(-limit) : matches.slice(0, limit);
       const more = !reset && matches.length > records.length;

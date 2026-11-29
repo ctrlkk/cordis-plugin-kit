@@ -63,15 +63,20 @@ export async function buildErrorMessage(result: BuildResult) {
 
 export async function backendBuildOptions(options: PluginBuildOptions): Promise<BuildOptions> {
   const serverDirectory = resolve(options.serverDirectory);
-  const manifest = await readFile(join(serverDirectory, "package.json"), "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT") throw error;
-    return undefined;
-  });
-  const pkg = manifest === undefined ? undefined : JSON.parse(manifest) as {
-    dependencies?: Record<string, string>;
-    optionalDependencies?: Record<string, string>;
-    peerDependencies?: Record<string, string>;
-  };
+  const manifest = await readFile(join(serverDirectory, "package.json"), "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    },
+  );
+  const pkg =
+    manifest === undefined
+      ? undefined
+      : (JSON.parse(manifest) as {
+          dependencies?: Record<string, string>;
+          optionalDependencies?: Record<string, string>;
+          peerDependencies?: Record<string, string>;
+        });
   // 后端产物由宿主加载，无法从插件源码目录解析 workspace 依赖，因此把它们打入产物。
   const dependencies = Object.entries({ ...pkg?.dependencies, ...pkg?.optionalDependencies })
     .filter(([, version]) => !version.startsWith("workspace:"))
@@ -89,7 +94,9 @@ export async function backendBuildOptions(options: PluginBuildOptions): Promise<
     sourcemap: true,
     // 打进来的 workspace 依赖可能带有 CJS 模块，它们通过 require 加载 Node 内置模块；
     // ESM 产物没有 require，这里补一个，否则运行时会报 "Dynamic require of X is not supported"。
-    banner: { js: 'import { createRequire as __pluginCreateRequire } from "node:module"; const require = __pluginCreateRequire(import.meta.url);' },
+    banner: {
+      js: 'import { createRequire as __pluginCreateRequire } from "node:module"; const require = __pluginCreateRequire(import.meta.url);',
+    },
     write: false,
     logLevel: "silent",
   };

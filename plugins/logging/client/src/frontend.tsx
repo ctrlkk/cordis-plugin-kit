@@ -39,7 +39,7 @@ function LoggingPage({ apiBase }: SlotProps) {
         if (controller.signal.aborted) return;
         query.set("after", page.cursor);
         setSources(page.sources);
-        setEntries((current) => page.reset ? page.entries : [...current, ...page.entries].slice(-maxEntries));
+        setEntries((current) => (page.reset ? page.entries : [...current, ...page.entries].slice(-maxEntries)));
         setError("");
         if (page.more) delay = 0;
       } catch {
@@ -70,32 +70,56 @@ function LoggingPage({ apiBase }: SlotProps) {
           来源
           <select value={source} onChange={(event) => setSource(event.target.value)}>
             <option value="">全部来源</option>
-            {sourceOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+            {sourceOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
           等级
           <select value={level} onChange={(event) => setLevel(event.target.value)}>
             <option value="">全部等级</option>
-            {logLevels.map((name) => <option key={name} value={name}>{levelLabels[name]}</option>)}
+            {logLevels.map((name) => (
+              <option key={name} value={name}>
+                {levelLabels[name]}
+              </option>
+            ))}
           </select>
         </label>
       </div>
       <p className="muted">显示当前进程最近的日志，自动刷新。</p>
-      {error && <p className="error" role="alert">{error}</p>}
-      {loading && <p className="muted" role="status">正在读取日志…</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading && (
+        <p className="muted" role="status">
+          正在读取日志…
+        </p>
+      )}
       {!loading && !error && !entries.length && <p className="empty-state">没有符合当前筛选条件的日志。</p>}
       <ul className="note-list">
         {entries.toReversed().map((entry) => (
           <li className="note-card" key={entry.sequence}>
             <div className="note-meta">
-              <span><strong>{levelLabels[entry.level]}</strong> · {entry.source}</span>
+              <span>
+                <strong>{levelLabels[entry.level]}</strong> · {entry.source}
+              </span>
               <time dateTime={entry.time}>{dateFormat.format(new Date(entry.time))}</time>
             </div>
-            <p className="note-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.message}</p>
+            <p className="note-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {entry.message}
+            </p>
             {Object.keys(entry.fields).length > 0 && (
               <div className="inline-actions muted" style={{ flexWrap: "wrap", overflowWrap: "anywhere" }}>
-                {Object.entries(entry.fields).map(([key, value]) => <code key={key}>{key}={value}</code>)}
+                {Object.entries(entry.fields).map(([key, value]) => (
+                  <code key={key}>
+                    {key}={value}
+                  </code>
+                ))}
               </div>
             )}
           </li>

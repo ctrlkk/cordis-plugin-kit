@@ -27,16 +27,21 @@ test("QQ 扫码绑定自动刷新过期二维码，并解密返回的新凭证",
   });
   const events: string[] = [];
   const result = await new Promise<QQBotQrCredentials>((resolve, reject) => {
-    onTestFinished(startQQBotQrLogin({
-      onQrUrl(url) {
-        const page = new URL(url);
-        expect(page.origin).toBe("https://q.qq.com");
-        events.push(page.searchParams.get("task_id")!);
-      },
-      onExpired: () => events.push("expired"),
-      onSuccess: resolve,
-      onError: reject,
-    }, { fetch, pollIntervalMs: 1 }));
+    onTestFinished(
+      startQQBotQrLogin(
+        {
+          onQrUrl(url) {
+            const page = new URL(url);
+            expect(page.origin).toBe("https://q.qq.com");
+            events.push(page.searchParams.get("task_id")!);
+          },
+          onExpired: () => events.push("expired"),
+          onSuccess: resolve,
+          onError: reject,
+        },
+        { fetch, pollIntervalMs: 1 },
+      ),
+    );
   });
   expect(events).toEqual(["task-1", "expired", "task-2"]);
   expect(result).toEqual({ appId: "test-app", appSecret: "test-secret" });
@@ -56,11 +61,14 @@ test("取消进行中的 QQ 扫码绑定后，晚到的成功响应不会交付�
   });
   const failure = Promise.withResolvers<Error>();
   const onSuccess = vi.fn();
-  const cancel = startQQBotQrLogin({
-    onQrUrl: vi.fn(),
-    onSuccess,
-    onError: failure.resolve,
-  }, { fetch });
+  const cancel = startQQBotQrLogin(
+    {
+      onQrUrl: vi.fn(),
+      onSuccess,
+      onError: failure.resolve,
+    },
+    { fetch },
+  );
   onTestFinished(cancel);
 
   const signal = await pollStarted.promise;

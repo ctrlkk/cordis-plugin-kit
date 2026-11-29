@@ -60,7 +60,11 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
         )}
       </header>
 
-      {host.liveError && <div className="alert" role="alert">{host.liveError}</div>}
+      {host.liveError && (
+        <div className="alert" role="alert">
+          {host.liveError}
+        </div>
+      )}
       {host.listError && (
         <div className="alert" role="alert">
           <span>插件列表同步失败：{host.listError}</span>
@@ -74,8 +78,16 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
           </button>
         </div>
       )}
-      {host.actionError && <div className="alert" role="alert">操作失败：{host.actionError}</div>}
-      {host.runtimeError && <div className="alert" role="alert">插件同步失败：{host.runtimeError}</div>}
+      {host.actionError && (
+        <div className="alert" role="alert">
+          操作失败：{host.actionError}
+        </div>
+      )}
+      {host.runtimeError && (
+        <div className="alert" role="alert">
+          插件同步失败：{host.runtimeError}
+        </div>
+      )}
 
       {selectedId === null ? (
         <Overview
@@ -89,19 +101,21 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
           runAction={host.runAction}
         />
       ) : selected ? (
-          <PluginPage
-            runtime={runtime}
-            selected={selected}
-            selectedClient={selectedClient}
-            loading={host.loading}
-            pending={host.pending}
-            runAction={host.runAction}
-            navigate={navigate}
-          />
+        <PluginPage
+          runtime={runtime}
+          selected={selected}
+          selectedClient={selectedClient}
+          loading={host.loading}
+          pending={host.pending}
+          runAction={host.runAction}
+          navigate={navigate}
+        />
       ) : (
         <div className="empty-state">
           <p>插件列表中没有找到此插件。</p>
-          <button className="text-button" type="button" onClick={() => navigate(null)}>返回插件列表</button>
+          <button className="text-button" type="button" onClick={() => navigate(null)}>
+            返回插件列表
+          </button>
         </div>
       )}
     </main>

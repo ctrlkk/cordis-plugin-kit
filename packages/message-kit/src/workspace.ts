@@ -39,7 +39,8 @@ export function createWorkspace(root: string, options: WorkspaceOptions = {}): W
     stickersDir,
     downloadToCache(url, { headers, ...rest } = {}) {
       // 请求头可能影响响应内容，带请求头的下载不参与共享。
-      const key = headers === undefined ? JSON.stringify([url, rest.limit ?? null, rest.fallbackExt ?? null]) : undefined;
+      const key =
+        headers === undefined ? JSON.stringify([url, rest.limit ?? null, rest.fallbackExt ?? null]) : undefined;
       return singleFlight(key, async () => {
         const result = await downloadToCache(url, { cacheDir, ...rest, ...(headers !== undefined ? { headers } : {}) });
         return { ...result, realPath: toPosix(result.realPath) };
