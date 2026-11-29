@@ -1,9 +1,12 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { type FormEvent, useState } from "react";
-import { thinkingLevels, type ModelCheck, type PiAgentStatus, type RunOutcome } from "../../shared/status.ts";
+import { Alert, Badge, Button, Field, Input, Select, Status } from "cordis-plugin-sdk/ui";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { usePluginPolling } from "cordis-plugin-sdk/react";
+import { thinkingLevels, type ModelCheck, type PiAgentStatus, type RunOutcome } from "../../shared/status.ts";
+import { MarkdownEditor } from "./markdown-editor.tsx";
 
 const outcomeLabels: Record<RunOutcome, string> = { completed: "已完成", failed: "失败", aborted: "已中止" };
+const thinkingOptions = thinkingLevels.map((level) => ({ value: level, label: level }));
 
 function ModelBadge({ model }: { model: ModelCheck }) {
   const label =
@@ -14,20 +17,15 @@ function ModelBadge({ model }: { model: ModelCheck }) {
         : model.status === "checking"
           ? "检查中…"
           : "未检查";
-  return (
-    <span
-      className={`pi-badge ${model.status === "ok" ? "ready" : model.status === "error" ? "failed" : model.status === "checking" ? "pending" : ""}`}
-    >
-      {label}
-    </span>
-  );
+  const tone =
+    model.status === "ok" ? "ok" : model.status === "error" ? "fail" : model.status === "checking" ? "warn" : "neutral";
+  return <Badge tone={tone}>{label}</Badge>;
 }
 
 function FileState({ state }: { state: { path: string; exists: boolean } }) {
   return (
     <li>
-      <code>{state.path}</code>{" "}
-      <span className={state.exists ? "pi-ok" : "pi-missing"}>{state.exists ? "已就位" : "缺失"}</span>
+      <code>{state.path}</code> <Status tone={state.exists ? "ok" : "fail"}>{state.exists ? "已就位" : "缺失"}</Status>
     </li>
   );
 }
@@ -60,12 +58,34 @@ function Toggle({
   );
 }
 
+function ThinkingLevelField({ defaultValue, disabled }: { defaultValue: string; disabled: boolean }) {
+  const [value, setValue] = useState(defaultValue);
+  return (
+    <Field label="思考强度" htmlFor="pi-thinking-level">
+      <Select
+        id="pi-thinking-level"
+        value={value}
+        onValueChange={setValue}
+        options={thinkingOptions}
+        disabled={disabled}
+      />
+      <input type="hidden" name="thinking_level" value={value} disabled={disabled} />
+    </Field>
+  );
+}
+
 export function PiAgentPage({ apiBase }: SlotProps) {
   const { data, error, busy, request } = usePluginPolling<PiAgentStatus>(apiBase);
   const [enabled, setEnabled] = useState<{ base: string; value: boolean } | null>(null);
   const base = data ? JSON.stringify(data.settings) : "";
   // 草稿基于某一份服务端快照；快照变化时丢弃未保存的开关修改。
   const enabledDraft = enabled && enabled.base === base ? enabled.value : (data?.settings.enabled ?? false);
+  // 编辑器内容不走 FormData；保存时读取最新全文，服务端角色变化时同步。
+  const roleRef = useRef("");
+  const role = data?.role;
+  useEffect(() => {
+    if (role !== undefined) roleRef.current = role;
+  }, [role]);
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,38 +113,32 @@ export function PiAgentPage({ apiBase }: SlotProps) {
     setEnabled(null);
   }
 
-  async function saveRole(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    await request("/role", "PUT", { role: String(form.get("role") ?? "") }, "保存角色提示词失败。");
+  async function saveRole() {
+    await request("/role", "PUT", { role: roleRef.current }, "保存角色提示词失败。");
   }
 
   async function checkModel() {
     await request("/model/check", "POST", undefined, "检查模型配置失败。");
   }
 
+  const registered = data?.registered && data.agent === "Pi Agent";
+
   return (
     <section className="plugin-page" aria-label="Pi Agent">
-      <div className="page-heading">
-        <div>
-          <h2>Pi Agent</h2>
-          <p className="muted">基于 pi coding agent 的对话 Agent：在共享工作区里读写文件、调用工具，接入消息调度。</p>
-        </div>
-        <div className="inline-actions">
-          <button className="button secondary" type="button" disabled={busy || !data} onClick={() => void checkModel()}>
-            检查模型配置
-          </button>
-          <button className="button" type="submit" form="pi-settings" disabled={busy || !data}>
-            {busy ? "处理中…" : "保存设置"}
-          </button>
-        </div>
+      <div className="page-actions">
+        <Button variant="secondary" disabled={busy || !data} onClick={() => void checkModel()}>
+          检查模型配置
+        </Button>
+        <Button type="submit" form="pi-settings" disabled={busy || !data}>
+          {busy ? "处理中…" : "保存设置"}
+        </Button>
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
+      {error && <Alert tone="fail">{error}</Alert>}
+      {!data && !error && (
+        <p className="muted" role="status">
+          正在读取 Pi Agent 状态…
         </p>
       )}
-      {!data && !error && <p className="muted">正在读取 Pi Agent 状态…</p>}
       {data && (
         <>
           <section className="pi-card" aria-labelledby="pi-status-title">
@@ -140,26 +154,22 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               />
             </div>
             <div className="pi-card-body">
-              <p className="pi-notice">
-                {data.registered
-                  ? data.agent === "Pi Agent"
-                    ? "已接入消息调度，渠道消息会交给 Pi Agent 处理。"
-                    : `已注册，但调度器当前接入的是「${data.agent ?? "未知"}」。`
-                  : data.settings.enabled
-                    ? "已启用，但尚未接入消息调度。请确认「消息调度」插件已启用。"
-                    : "未启用：不接入消息调度，可以使用调度器的测试 Agent。改动在保存后生效。"}
-              </p>
-              {data.model.status === "error" && (
-                <p className="pi-notice failed" role="alert">
-                  {data.model.error}
-                </p>
-              )}
+              <Alert tone={registered ? "ok" : data.registered || data.settings.enabled ? "warn" : "info"}>
+                {registered
+                  ? "已接入消息调度，渠道消息会交给 Pi Agent 处理。"
+                  : data.registered
+                    ? `已注册，但调度器当前接入的是「${data.agent ?? "未知"}」。`
+                    : data.settings.enabled
+                      ? "已启用，但尚未接入消息调度。请确认「消息调度」插件已启用。"
+                      : "未启用：不接入消息调度，可以使用调度器的测试 Agent。改动在保存后生效。"}
+              </Alert>
+              {data.model.status === "error" && <Alert tone="fail">{data.model.error}</Alert>}
               {data.model.status === "ok" && data.model.model && (
-                <p className="pi-notice ready">
+                <Alert tone="ok">
                   模型 {data.model.model.provider}/{data.model.model.id} 可用，上下文窗口{" "}
                   {data.model.model.contextWindow}，输入：{data.model.model.input.join("、")}
                   {data.model.model.auth ? `，凭据：${data.model.model.auth}` : ""}。
-                </p>
+                </Alert>
               )}
               {data.lastRun && (
                 <p className="muted">
@@ -200,29 +210,17 @@ export function PiAgentPage({ apiBase }: SlotProps) {
             {/* 服务端设置变化时重建表单，未保存的本地修改随之丢弃。 */}
             <form id="pi-settings" className="pi-card-body" key={base} onSubmit={(event) => void saveSettings(event)}>
               <div className="pi-field-grid">
-                <label className="field">
-                  <span>供应商（provider）</span>
-                  <input name="provider" defaultValue={data.settings.model.provider} required disabled={busy} />
-                </label>
-                <label className="field">
-                  <span>模型 ID</span>
-                  <input name="id" defaultValue={data.settings.model.id} required disabled={busy} />
-                </label>
-                <label className="field">
-                  <span>思考强度</span>
-                  <select name="thinking_level" defaultValue={data.settings.model.thinking_level} disabled={busy}>
-                    {thinkingLevels.map((level) => (
-                      <option key={level} value={level}>
-                        {level}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <Field label="供应商（provider）">
+                  <Input name="provider" defaultValue={data.settings.model.provider} required disabled={busy} />
+                </Field>
+                <Field label="模型 ID">
+                  <Input name="id" defaultValue={data.settings.model.id} required disabled={busy} />
+                </Field>
+                <ThinkingLevelField defaultValue={data.settings.model.thinking_level} disabled={busy} />
               </div>
               <div className="pi-field-grid">
-                <label className="field">
-                  <span>单条消息最大长度</span>
-                  <input
+                <Field label="单条消息最大长度">
+                  <Input
                     name="splitter.max_length"
                     type="number"
                     defaultValue={data.settings.splitter.max_length}
@@ -230,10 +228,9 @@ export function PiAgentPage({ apiBase }: SlotProps) {
                     required
                     disabled={busy}
                   />
-                </label>
-                <label className="field">
-                  <span>最多句数</span>
-                  <input
+                </Field>
+                <Field label="最多句数">
+                  <Input
                     name="splitter.max_sentence_num"
                     type="number"
                     defaultValue={data.settings.splitter.max_sentence_num}
@@ -241,10 +238,9 @@ export function PiAgentPage({ apiBase }: SlotProps) {
                     required
                     disabled={busy}
                   />
-                </label>
-                <label className="field">
-                  <span>最多拆分条数</span>
-                  <input
+                </Field>
+                <Field label="最多拆分条数">
+                  <Input
                     name="splitter.max_split_num"
                     type="number"
                     defaultValue={data.settings.splitter.max_split_num}
@@ -253,7 +249,7 @@ export function PiAgentPage({ apiBase }: SlotProps) {
                     required
                     disabled={busy}
                   />
-                </label>
+                </Field>
               </div>
               <label className="pi-check">
                 <input
@@ -281,20 +277,21 @@ export function PiAgentPage({ apiBase }: SlotProps) {
               <h2 id="pi-role-title" className="pi-title">
                 角色提示词
               </h2>
-              <button className="button" type="submit" form="pi-role" disabled={busy}>
+              <Button disabled={busy} onClick={() => void saveRole()}>
                 保存提示词
-              </button>
+              </Button>
             </div>
-            <form id="pi-role" key={data.role} onSubmit={(event) => void saveRole(event)}>
-              <textarea
-                className="pi-role"
-                name="role"
+            {/* 服务端角色变化时重建编辑器，未保存的本地修改随之丢弃。 */}
+            <div className="pi-role-body" key={data.role}>
+              <MarkdownEditor
                 defaultValue={data.role}
-                rows={12}
-                spellCheck={false}
+                placeholder="用 Markdown 描述这个 Agent 的性格、语气与行为边界…"
                 disabled={busy}
+                onChange={(value) => {
+                  roleRef.current = value;
+                }}
               />
-            </form>
+            </div>
           </section>
         </>
       )}

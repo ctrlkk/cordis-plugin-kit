@@ -1,4 +1,5 @@
 import * as Cordis from "@deepseek-ai/cordis";
+import * as CordisUI from "cordis-ui";
 import type { ClientPlugin } from "cordis-plugin-sdk/client";
 import type { PluginInfo } from "cordis-plugin-sdk/protocol";
 import type { SharedModuleName } from "cordis-plugin-sdk/shared-modules";
@@ -41,6 +42,7 @@ const sharedModules: Record<string, unknown> = {
   "react-dom": ReactDOM,
   "react-dom/client": ReactDOMClient,
   "@deepseek-ai/cordis": Cordis,
+  "cordis-ui": CordisUI,
 } satisfies Record<SharedModuleName, unknown>;
 
 function resourceUrl(path: string, revision: string) {

@@ -1,9 +1,9 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
+import { Alert, Badge, Button, Field, Input, TagInput, TextButton } from "cordis-plugin-sdk/ui";
+import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import type { QQBotPublicConfig, QQBotRuntimeStatus, QQBotSnapshot } from "../../shared/status.ts";
-import { TagInput } from "./tag-input.tsx";
-import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 
 /** 页面上的编辑草稿；密钥留空表示沿用已保存的值。 */
 interface Draft {
@@ -36,15 +36,13 @@ function sameDraft(a: Draft, b: Draft) {
 function StatusBadge({ status, enabled }: { status: QQBotRuntimeStatus; enabled: boolean }) {
   const tone =
     status === "ready"
-      ? "ready"
+      ? "ok"
       : status === "waiting_qr" || status === "connecting"
-        ? "pending"
+        ? "warn"
         : status === "failed"
-          ? "failed"
-          : "";
-  return (
-    <span className={`qqbot-badge ${tone}`}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</span>
-  );
+          ? "fail"
+          : "neutral";
+  return <Badge tone={tone}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</Badge>;
 }
 
 function Switch({
@@ -62,15 +60,15 @@ function Switch({
     <button
       type="button"
       role="switch"
-      className="qqbot-switch"
+      className="channel-switch"
       aria-label={label}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <span>{checked ? "已启用" : "未启用"}</span>
-      <span className="qqbot-switch-track">
-        <span className="qqbot-switch-thumb" />
+      <span className="channel-switch-track">
+        <span className="channel-switch-thumb" />
       </span>
     </button>
   );
@@ -88,25 +86,25 @@ function AuthorizationPanel({
   const { runtime, enabled, app_id, has_secret } = snapshot;
 
   if (!enabled && runtime.status === "idle") {
-    return <p className="qqbot-notice">启用渠道并保存配置后，可在此处使用 QQ 扫码授权。</p>;
+    return <Alert tone="info">启用渠道并保存配置后，可在此处使用 QQ 扫码授权。</Alert>;
   }
 
   if (runtime.status === "waiting_qr" && runtime.qrcode_content) {
     return (
-      <section className="qqbot-qr-panel" aria-labelledby="qqbot-authorization-title">
+      <section className="channel-panel is-ok" aria-labelledby="qqbot-authorization-title">
         <div>
           <h3 id="qqbot-authorization-title">使用 QQ 扫码授权</h3>
           <p className="muted">扫码成功后，凭证会自动保存到插件配置。</p>
           <div className="inline-actions">
-            <a className="text-button" href={runtime.qrcode_content} target="_blank" rel="noopener noreferrer">
+            <TextButton href={runtime.qrcode_content} target="_blank" rel="noopener noreferrer">
               在新窗口打开授权页
-            </a>
-            <button className="text-button" type="button" disabled={busy} onClick={onRelogin}>
+            </TextButton>
+            <TextButton type="button" disabled={busy} onClick={onRelogin}>
               重新生成二维码
-            </button>
+            </TextButton>
           </div>
         </div>
-        <div className="qqbot-qr">
+        <div className="channel-qr">
           <QRCodeSVG value={runtime.qrcode_content} size={164} level="M" />
         </div>
       </section>
@@ -116,42 +114,36 @@ function AuthorizationPanel({
   // 已有完整凭证时服务端拒绝再次扫码，不提供重新扫码入口。
   const canRelogin = !(app_id && has_secret);
   if (runtime.status === "connecting") {
-    return <p className="qqbot-notice pending">QQ Bot 正在连接 Gateway…</p>;
+    return <Alert tone="warn">QQ Bot 正在连接 Gateway…</Alert>;
   }
   if (runtime.status === "ready") {
-    return <p className="qqbot-notice ready">QQ Bot 已连接，正在接收群聊与私聊消息。</p>;
+    return <Alert tone="ok">QQ Bot 已连接，正在接收群聊与私聊消息。</Alert>;
   }
   if (runtime.status === "failed") {
     return (
-      <div className="qqbot-failure">
-        <p className="qqbot-notice failed" role="alert">
-          {runtime.error ?? "QQ Bot 连接失败"}
-        </p>
+      <div className="channel-row">
+        <Alert tone="fail">{runtime.error ?? "QQ Bot 连接失败"}</Alert>
         {canRelogin && (
-          <button className="button secondary" type="button" disabled={busy} onClick={onRelogin}>
+          <Button variant="secondary" disabled={busy} onClick={onRelogin}>
             重新扫码
-          </button>
+          </Button>
         )}
       </div>
     );
   }
-  return <p className="qqbot-notice">QQ Bot 正在等待启动。</p>;
+  return <Alert tone="info">QQ Bot 正在等待启动。</Alert>;
 }
 
 function DispatchNotice({ connected, agent }: { connected: boolean; agent: string | null }) {
   if (!connected) {
-    return (
-      <p className="qqbot-notice failed" role="status">
-        未接入消息调度：收到的消息会被丢弃。请先在插件列表中启用「消息调度」插件。
-      </p>
-    );
+    return <Alert tone="fail">未接入消息调度：收到的消息会被丢弃。请先在插件列表中启用「消息调度」插件。</Alert>;
   }
   return (
-    <p className="qqbot-notice ready" role="status">
+    <Alert tone="ok">
       {agent
         ? `消息将交给「消息调度」处理，当前接入的 Agent：${agent}。`
         : "已接入「消息调度」，当前尚无 Agent 注册，消息会留在队列中等待。"}
-    </p>
+    </Alert>
   );
 }
 
@@ -181,26 +173,18 @@ export function QQBotPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="QQ Bot">
-      <div className="page-heading">
-        <div>
-          <h2>QQ Bot</h2>
-          <p className="muted">通过 QQ 官方机器人 API 接收群聊和私聊消息，交给消息调度处理。</p>
-        </div>
-        <button className="button" type="button" disabled={busy || !current || !dirty} onClick={() => void save()}>
+      <div className="page-actions">
+        <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
           {busy ? "处理中…" : "保存配置"}
-        </button>
+        </Button>
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Alert tone="fail">{error}</Alert>}
       {!data && !error && <p className="muted">正在读取 QQ Bot 状态…</p>}
       {data && current && (
-        <div className="qqbot-card">
-          <div className="qqbot-card-head">
+        <div className="channel-card">
+          <div className="channel-card-head">
             <div>
-              <div className="qqbot-title">
+              <div className="channel-title">
                 <span>QQ 官方机器人</span>
                 <StatusBadge status={data.runtime.status} enabled={data.enabled} />
               </div>
@@ -213,26 +197,24 @@ export function QQBotPage({ apiBase }: SlotProps) {
               onChange={(enabled) => edit((value) => ({ ...value, enabled }))}
             />
           </div>
-          <div className="qqbot-card-body">
+          <div className="channel-card-body">
             <AuthorizationPanel snapshot={data} busy={busy} onRelogin={() => void relogin()} />
             <DispatchNotice connected={data.dispatch.connected} agent={data.dispatch.agent} />
 
-            <details className="qqbot-details" open={!!(data.app_id || data.has_secret)}>
+            <details className="channel-details" open={!!(data.app_id || data.has_secret)}>
               <summary>手动填写凭证</summary>
-              <div className="qqbot-field-grid">
-                <label className="field">
-                  <span>AppID</span>
-                  <input
+              <div className="channel-grid">
+                <Field label="AppID">
+                  <Input
                     placeholder="输入 QQ Bot AppID"
                     value={current.app_id}
                     autoComplete="off"
                     disabled={busy}
                     onChange={(event) => edit((value) => ({ ...value, app_id: event.target.value }))}
                   />
-                </label>
-                <label className="field">
-                  <span>AppSecret</span>
-                  <input
+                </Field>
+                <Field label="AppSecret">
+                  <Input
                     type="password"
                     autoComplete="new-password"
                     placeholder={data.has_secret ? "已保存，留空则沿用" : "输入 QQ Bot AppSecret"}
@@ -240,11 +222,11 @@ export function QQBotPage({ apiBase }: SlotProps) {
                     disabled={busy}
                     onChange={(event) => edit((value) => ({ ...value, app_secret: event.target.value }))}
                   />
-                </label>
+                </Field>
               </div>
             </details>
 
-            <section className="qqbot-admins" aria-labelledby="qqbot-admins-title">
+            <section aria-labelledby="qqbot-admins-title">
               <h3 id="qqbot-admins-title">管理员 OpenID</h3>
               <p className="muted">只有列表中的用户可以使用 /help、/ping 等管理指令。</p>
               <TagInput

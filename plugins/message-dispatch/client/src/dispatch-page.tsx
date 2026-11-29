@@ -1,7 +1,8 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import type { SubmitEvent } from "react";
-import type { DispatchStatus } from "../../shared/status.ts";
+import { Alert, Button, Field, Input } from "cordis-plugin-sdk/ui";
 import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
+import type { FormEvent } from "react";
+import type { DispatchStatus } from "../../shared/status.ts";
 
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
@@ -15,7 +16,7 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 export function DispatchPage({ apiBase }: SlotProps) {
   const { data: status, error, busy, request } = usePolling<DispatchStatus>(apiBase);
 
-  async function save(event: SubmitEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await request(
@@ -37,11 +38,7 @@ export function DispatchPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="消息调度">
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Alert tone="fail">{error}</Alert>}
       {!status && !error && <p className="muted">正在读取调度状态…</p>}
       {status && (
         <>
@@ -61,9 +58,8 @@ export function DispatchPage({ apiBase }: SlotProps) {
             </div>
             {/* 服务端设置变化时重建表单，未保存的本地修改随之丢弃。 */}
             <form key={JSON.stringify(status.settings)} onSubmit={(event) => void save(event)}>
-              <label className="field">
-                <span>防抖时间（毫秒）</span>
-                <input
+              <Field label="防抖时间（毫秒）">
+                <Input
                   name="debounce_ms"
                   type="number"
                   defaultValue={status.settings.debounce_ms}
@@ -73,10 +69,9 @@ export function DispatchPage({ apiBase }: SlotProps) {
                   required
                   disabled={busy}
                 />
-              </label>
-              <label className="field">
-                <span>每个会话的队列容量</span>
-                <input
+              </Field>
+              <Field label="每个会话的队列容量">
+                <Input
                   name="max_queue"
                   type="number"
                   defaultValue={status.settings.max_queue}
@@ -85,9 +80,8 @@ export function DispatchPage({ apiBase }: SlotProps) {
                   required
                   disabled={busy}
                 />
-              </label>
-              <label className="field">
-                <span>群聊媒体预处理</span>
+              </Field>
+              <Field label="群聊媒体预处理">
                 <span className="inline-actions">
                   <input
                     name="preprocess_group_media"
@@ -97,11 +91,11 @@ export function DispatchPage({ apiBase }: SlotProps) {
                   />
                   <span className="muted">开启后普通群聊消息的图片在入队时就下载；关闭则等到触发回复时再下载。</span>
                 </span>
-              </label>
+              </Field>
               <div className="inline-actions">
-                <button className="button" type="submit" disabled={busy}>
+                <Button type="submit" disabled={busy}>
                   {busy ? "处理中…" : "保存设置"}
-                </button>
+                </Button>
               </div>
             </form>
           </section>
@@ -114,14 +108,13 @@ export function DispatchPage({ apiBase }: SlotProps) {
               接入真实 Agent 之前，用它验证“渠道 → 调度 → 回复”整条链路：每个触发回复的批次都会向原会话回报消息条数。
             </p>
             <div className="inline-actions">
-              <button
-                className="button secondary"
-                type="button"
+              <Button
+                variant="secondary"
                 disabled={busy || (!status.testAgentEnabled && status.agent !== null)}
                 onClick={() => void toggleTestAgent()}
               >
                 {status.testAgentEnabled ? "关闭测试 Agent" : "启用测试 Agent"}
-              </button>
+              </Button>
               {status.agent !== null && !status.testAgentEnabled && (
                 <span className="muted">已有 Agent（{status.agent}）接入，不能再启用测试 Agent。</span>
               )}

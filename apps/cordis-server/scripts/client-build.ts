@@ -18,6 +18,7 @@ export function clientBuildOptions(options: PluginBuildOptions): BuildOptions {
     platform: "browser",
     target: "es2022",
     jsx: "automatic",
+    minify: true,
     external: [...sharedModuleNames],
     define: { "process.env.NODE_ENV": '"production"' },
     assetNames: "assets/[name]-[hash]",

@@ -12,6 +12,7 @@ export function textToList(value: string) {
   ];
 }
 
+/** 标签输入：回车/逗号落标签，Backspace 删除末尾标签。 */
 export function TagInput({
   value,
   placeholder,
@@ -44,9 +45,9 @@ export function TagInput({
   }
 
   return (
-    <div className="weixin-tag-input">
+    <div className="tag-input">
       {value.map((tag) => (
-        <span key={tag} className="weixin-tag">
+        <span key={tag} className="tag">
           {tag}
           <button
             type="button"

@@ -8,6 +8,13 @@
     "build": "pnpm typecheck && pnpm --filter cordis-server plugin:client pi-agent"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "^6.3.0",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@lezer/highlight": "^1.2.0",
+    "codemirror": "^6.0.2",
     "cordis-plugin-sdk": "workspace:*",
     "react": "^19.2.8"
   },

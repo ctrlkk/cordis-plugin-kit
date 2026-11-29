@@ -1,14 +1,36 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import type { SubmitEvent } from "react";
+import {
+  Alert,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  Spinner,
+  Textarea,
+  ToastProvider,
+  useToast,
+} from "cordis-plugin-sdk/ui";
+import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { Note } from "../types.ts";
 
 export function NotesPage({ apiBase }: SlotProps) {
+  return (
+    <ToastProvider>
+      <NotesPageBody apiBase={apiBase} />
+    </ToastProvider>
+  );
+}
+
+function NotesPageBody({ apiBase }: { apiBase: string }) {
+  const toast = useToast();
   const [notes, setNotes] = useState<Note[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** 待删除的便签；非 null 时展示确认对话框。 */
+  const [pending, setPending] = useState<Note | null>(null);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -36,7 +58,7 @@ export function NotesPage({ apiBase }: SlotProps) {
     return () => controller.abort();
   }, [refresh]);
 
-  async function addNote(event: SubmitEvent<HTMLFormElement>) {
+  async function addNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!text.trim() || busy || loading) return;
     setBusy(true);
@@ -51,6 +73,7 @@ export function NotesPage({ apiBase }: SlotProps) {
       const note: Note = await response.json();
       setNotes((current) => [note, ...current]);
       setText("");
+      toast({ title: "便签已添加", tone: "ok" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存便签失败。");
     } finally {
@@ -58,16 +81,17 @@ export function NotesPage({ apiBase }: SlotProps) {
     }
   }
 
-  async function deleteNote(noteId: string) {
-    if (busy || loading) return;
+  async function deletePending() {
+    if (!pending || busy || loading) return;
+    const target = pending;
+    setPending(null);
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`${apiBase}/${encodeURIComponent(noteId)}`, {
-        method: "DELETE",
-      });
+      const response = await fetch(`${apiBase}/${encodeURIComponent(target.id)}`, { method: "DELETE" });
       if (!response.ok) throw new Error("删除失败，请刷新列表后重试。");
-      setNotes((current) => current.filter((note) => note.id !== noteId));
+      setNotes((current) => current.filter((note) => note.id !== target.id));
+      toast({ title: "便签已删除", tone: "ok" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "删除便签失败。");
     } finally {
@@ -78,14 +102,13 @@ export function NotesPage({ apiBase }: SlotProps) {
   return (
     <section className="plugin-page" aria-label="中文便签">
       <header className="page-heading">
-        <button className="button secondary" type="button" disabled={loading || busy} onClick={() => void refresh()}>
+        <Button variant="secondary" disabled={loading || busy} onClick={() => void refresh()}>
           {loading ? "加载中…" : "刷新"}
-        </button>
+        </Button>
       </header>
       <form onSubmit={addNote}>
-        <label className="field">
-          <span>便签内容</span>
-          <textarea
+        <Field label="便签内容" hint={`${text.length} / 2000`}>
+          <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
             maxLength={2000}
@@ -94,44 +117,61 @@ export function NotesPage({ apiBase }: SlotProps) {
             placeholder="有什么值得记下来？"
             disabled={busy}
           />
-        </label>
+        </Field>
         <div className="inline-actions">
-          <button className="button" type="submit" disabled={busy || loading || !text.trim()}>
+          <Button type="submit" disabled={busy || loading || !text.trim()}>
             {busy ? "处理中…" : "添加便签"}
-          </button>
-          <span className="muted">{text.length} / 2000</span>
+          </Button>
         </div>
       </form>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Alert tone="fail">{error}</Alert>}
       <div aria-busy={loading}>
-        {loading && <output className="muted">正在读取便签…</output>}
-        {!loading && !error && notes.length === 0 && <p className="empty-state">还没有便签，写下第一条吧。</p>}
+        {loading && (
+          <p className="notes-loading" role="status">
+            <Spinner label="正在读取便签" />
+            正在读取便签…
+          </p>
+        )}
+        {!loading && !error && notes.length === 0 && (
+          <EmptyState title="还没有便签">写下第一条想法吧，内容保存在本地。</EmptyState>
+        )}
         <ul className="note-list">
           {notes.map((note) => (
             <li className="note-card" key={note.id}>
-              <p className="note-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                {note.text}
-              </p>
+              <p className="note-text">{note.text}</p>
               <div className="note-meta">
                 <time dateTime={note.createdAt}>{new Date(note.createdAt).toLocaleString("zh-CN")}</time>
-                <button
-                  className="button secondary"
-                  type="button"
+                <Button
+                  variant="secondary"
                   disabled={busy || loading}
-                  onClick={() => void deleteNote(note.id)}
+                  onClick={() => setPending(note)}
                   aria-label={`删除便签：${note.text.slice(0, 20)}`}
                 >
                   删除
-                </button>
+                </Button>
               </div>
             </li>
           ))}
         </ul>
       </div>
+      <Dialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+        title="删除这条便签？"
+        description={
+          pending ? `“${pending.text.slice(0, 40)}${pending.text.length > 40 ? "…" : ""}” 删除后无法恢复。` : undefined
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPending(null)}>
+              取消
+            </Button>
+            <Button onClick={() => void deletePending()}>删除</Button>
+          </>
+        }
+      />
     </section>
   );
 }

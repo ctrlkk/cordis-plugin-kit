@@ -1,4 +1,5 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
+import { Alert, Button, Spinner } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
 import type { Note } from "../types.ts";
 
@@ -35,12 +36,12 @@ export function NotesSummary({ apiBase, pluginId, navigate }: SlotProps) {
       <header>
         <h3>中文便签</h3>
       </header>
-      {loading && <p className="muted">正在读取便签…</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
+      {loading && (
+        <p className="muted">
+          <Spinner label="正在读取便签" />
         </p>
       )}
+      {error && <Alert tone="fail">{error}</Alert>}
       {!loading && !error && (
         <>
           <p className="notes-summary-count">
@@ -56,9 +57,9 @@ export function NotesSummary({ apiBase, pluginId, navigate }: SlotProps) {
           )}
         </>
       )}
-      <button className="button secondary" type="button" onClick={() => navigate(pluginId)}>
+      <Button variant="secondary" onClick={() => navigate(pluginId)}>
         打开便签
-      </button>
+      </Button>
     </section>
   );
 }

@@ -5,6 +5,7 @@ export const sharedModuleNames = [
   "react-dom",
   "react-dom/client",
   "@deepseek-ai/cordis",
+  "cordis-ui",
 ] as const;
 
 export type SharedModuleName = (typeof sharedModuleNames)[number];

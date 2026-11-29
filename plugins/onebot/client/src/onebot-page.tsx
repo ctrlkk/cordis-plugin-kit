@@ -1,8 +1,8 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
-import { useState } from "react";
+import { Alert, Badge, Button, Field, Input, NativeSelect, TagInput } from "cordis-plugin-sdk/ui";
 import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
+import { useState } from "react";
 import type { OneBotPublicConfig, OneBotRuntimeStatus, OneBotSnapshot } from "../../shared/status.ts";
-import { TagInput } from "./tag-input.tsx";
 
 type Scope = { mode: "whitelist" | "blacklist"; ids: string[] };
 
@@ -85,15 +85,13 @@ function sameDraft(a: Draft, b: Draft) {
 function StatusBadge({ status, enabled }: { status: OneBotRuntimeStatus; enabled: boolean }) {
   const tone =
     status === "ready" || status === "external"
-      ? "ready"
+      ? "ok"
       : status === "starting" || status === "connecting"
-        ? "pending"
+        ? "warn"
         : status === "failed" || status === "offline"
-          ? "failed"
-          : "";
-  return (
-    <span className={`onebot-badge ${tone}`}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</span>
-  );
+          ? "fail"
+          : "neutral";
+  return <Badge tone={tone}>{status === "idle" && !enabled ? "未启用" : statusLabels[status]}</Badge>;
 }
 
 function Switch({
@@ -111,15 +109,15 @@ function Switch({
     <button
       type="button"
       role="switch"
-      className="onebot-switch"
+      className="channel-switch"
       aria-label={label}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <span>{checked ? "已启用" : "未启用"}</span>
-      <span className="onebot-switch-track">
-        <span className="onebot-switch-thumb" />
+      <span className="channel-switch-track">
+        <span className="channel-switch-thumb" />
       </span>
     </button>
   );
@@ -142,16 +140,17 @@ function ScopeEditor({
     <section className="onebot-scope" aria-label={title}>
       <div className="onebot-scope-head">
         <h3>{title}</h3>
-        <select
-          className="onebot-select"
+        <NativeSelect
+          className="field"
           aria-label={`${title}模式`}
           value={scope.mode}
           disabled={disabled}
           onChange={(event) => onChange({ ...scope, mode: event.target.value as Scope["mode"] })}
-        >
-          <option value="whitelist">白名单</option>
-          <option value="blacklist">黑名单</option>
-        </select>
+          options={[
+            { label: "白名单", value: "whitelist" },
+            { label: "黑名单", value: "blacklist" },
+          ]}
+        />
       </div>
       <p className="muted">{hint}</p>
       <TagInput
@@ -167,38 +166,30 @@ function ScopeEditor({
 
 function RuntimePanel({ runtime, enabled }: { runtime: OneBotSnapshot["runtime"]; enabled: boolean }) {
   if (runtime.status === "idle" && !enabled) {
-    return <p className="onebot-notice">启用渠道并保存配置后，服务会自动建立连接。</p>;
+    return <Alert tone="info">启用渠道并保存配置后，服务会自动建立连接。</Alert>;
   }
-  if (runtime.status === "starting") return <p className="onebot-notice pending">正在准备 SnowLuma 运行环境…</p>;
-  if (runtime.status === "connecting") return <p className="onebot-notice pending">正在连接 OneBot 服务…</p>;
+  if (runtime.status === "starting") return <Alert tone="warn">正在准备 SnowLuma 运行环境…</Alert>;
+  if (runtime.status === "connecting") return <Alert tone="warn">正在连接 OneBot 服务…</Alert>;
   if (runtime.status === "ready" || runtime.status === "external") {
-    return <p className="onebot-notice ready">OneBot 已连接，正在接收群聊与私聊消息。</p>;
+    return <Alert tone="ok">OneBot 已连接，正在接收群聊与私聊消息。</Alert>;
   }
-  if (runtime.status === "offline") return <p className="onebot-notice pending">QQ 账号已下线，等待重新上线…</p>;
+  if (runtime.status === "offline") return <Alert tone="warn">QQ 账号已下线，等待重新上线…</Alert>;
   if (runtime.status === "failed") {
-    return (
-      <p className="onebot-notice failed" role="alert">
-        {runtime.error ?? "OneBot 连接失败"}
-      </p>
-    );
+    return <Alert tone="fail">{runtime.error ?? "OneBot 连接失败"}</Alert>;
   }
-  return <p className="onebot-notice">OneBot 正在等待启动。</p>;
+  return <Alert tone="info">OneBot 正在等待启动。</Alert>;
 }
 
 function DispatchNotice({ connected, agent }: { connected: boolean; agent: string | null }) {
   if (!connected) {
-    return (
-      <p className="onebot-notice failed" role="status">
-        未接入消息调度：收到的消息会被丢弃。请先在插件列表中启用「消息调度」插件。
-      </p>
-    );
+    return <Alert tone="fail">未接入消息调度：收到的消息会被丢弃。请先在插件列表中启用「消息调度」插件。</Alert>;
   }
   return (
-    <p className="onebot-notice ready" role="status">
+    <Alert tone="ok">
       {agent
         ? `消息将交给「消息调度」处理，当前接入的 Agent：${agent}。`
         : "已接入「消息调度」，当前尚无 Agent 注册，消息会留在队列中等待。"}
-    </p>
+    </Alert>
   );
 }
 
@@ -224,26 +215,18 @@ export function OneBotPage({ apiBase }: SlotProps) {
 
   return (
     <section className="plugin-page" aria-label="OneBot">
-      <div className="page-heading">
-        <div>
-          <h2>OneBot</h2>
-          <p className="muted">通过 OneBot 协议接收 QQ 群聊与私聊消息，交给消息调度处理。</p>
-        </div>
-        <button className="button" type="button" disabled={busy || !current || !dirty} onClick={() => void save()}>
+      <div className="page-actions">
+        <Button disabled={busy || !current || !dirty} onClick={() => void save()}>
           {busy ? "处理中…" : "保存配置"}
-        </button>
+        </Button>
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Alert tone="fail">{error}</Alert>}
       {!data && !error && <p className="muted">正在读取 OneBot 状态…</p>}
       {data && current && (
-        <div className="onebot-card">
-          <div className="onebot-card-head">
+        <div className="channel-card">
+          <div className="channel-card-head">
             <div>
-              <div className="onebot-title">
+              <div className="channel-title">
                 <span>OneBot 渠道</span>
                 <StatusBadge status={data.runtime.status} enabled={data.enabled} />
               </div>
@@ -260,15 +243,15 @@ export function OneBotPage({ apiBase }: SlotProps) {
               onChange={(enabled) => edit((value) => ({ ...value, enabled }))}
             />
           </div>
-          <div className="onebot-card-body">
+          <div className="channel-card-body">
             <RuntimePanel runtime={data.runtime} enabled={data.enabled} />
             {data.runtime.webui_url && (
-              <p className="onebot-notice">
+              <Alert tone="info">
                 SnowLuma 管理页面：
                 <a href={data.runtime.webui_url} target="_blank" rel="noopener noreferrer">
                   {data.runtime.webui_url}
                 </a>
-              </p>
+              </Alert>
             )}
             <DispatchNotice connected={data.dispatch.connected} agent={data.dispatch.agent} />
 
@@ -305,20 +288,18 @@ export function OneBotPage({ apiBase }: SlotProps) {
             </section>
 
             {current.mode === "external" && (
-              <div className="onebot-field-grid">
-                <label className="field">
-                  <span>WebSocket 地址</span>
-                  <input
+              <div className="channel-grid">
+                <Field label="WebSocket 地址">
+                  <Input
                     placeholder="ws://127.0.0.1:3001"
                     value={current.ws_url}
                     autoComplete="off"
                     disabled={busy}
                     onChange={(event) => edit((value) => ({ ...value, ws_url: event.target.value }))}
                   />
-                </label>
-                <label className="field">
-                  <span>访问令牌</span>
-                  <input
+                </Field>
+                <Field label="访问令牌">
+                  <Input
                     type="password"
                     autoComplete="new-password"
                     placeholder={data.has_token ? "已保存，留空则沿用" : "输入 OneBot access token"}
@@ -326,29 +307,28 @@ export function OneBotPage({ apiBase }: SlotProps) {
                     disabled={busy}
                     onChange={(event) => edit((value) => ({ ...value, token: event.target.value }))}
                   />
-                </label>
+                </Field>
               </div>
             )}
 
             {current.mode === "builtin" && (
               <>
-                <div className="onebot-field-grid">
-                  <label className="field">
-                    <span>SnowLuma 仓库</span>
-                    <input
+                <div className="channel-grid">
+                  <Field label="SnowLuma 仓库">
+                    <Input
                       placeholder="https://github.com/owner/repo"
                       value={current.snowluma_repo}
                       autoComplete="off"
                       disabled={busy}
                       onChange={(event) => edit((value) => ({ ...value, snowluma_repo: event.target.value }))}
                     />
-                  </label>
+                  </Field>
                 </div>
                 <p className="muted">
                   官方仓库已下架；请填写仍提供 {data.snowluma_version} 发行包的 GitHub 完整链接，留空则使用默认镜像
                   https://github.com/TomyJan/SnowLuma。更换仓库不会自动替换已经安装的发行包。
                 </p>
-                <div className="onebot-consent" role="group" aria-label="协议同意">
+                <div className="channel-panel is-warn" role="group" aria-label="协议同意">
                   <p className="muted">
                     内置模式会下载非官方工具 SnowLuma 并注入 QQ 客户端，可能带来账号风险。启用前请阅读并同意：
                     <a
@@ -368,7 +348,7 @@ export function OneBotPage({ apiBase }: SlotProps) {
                     </a>
                     。
                   </p>
-                  <label className="onebot-check">
+                  <label className="channel-check">
                     <input
                       type="checkbox"
                       checked={current.accept_agreement}
@@ -378,10 +358,9 @@ export function OneBotPage({ apiBase }: SlotProps) {
                     <span>我已阅读并同意 EULA 与隐私政策</span>
                   </label>
                 </div>
-                <div className="onebot-field-grid">
-                  <label className="field">
-                    <span>QQ 号（可选）</span>
-                    <input
+                <div className="channel-grid">
+                  <Field label="QQ 号（可选）">
+                    <Input
                       placeholder="留空则跟随本次启动的 QQ 登录账号"
                       value={current.qq_id}
                       autoComplete="off"
@@ -394,22 +373,22 @@ export function OneBotPage({ apiBase }: SlotProps) {
                         }))
                       }
                     />
-                  </label>
+                  </Field>
                   {current.qq_id && (
-                    <label className="field">
-                      <span>接入方式</span>
-                      <select
-                        className="onebot-select"
+                    <Field label="接入方式">
+                      <NativeSelect
+                        className="field"
                         value={current.qq_mode ?? "account"}
                         disabled={busy}
                         onChange={(event) =>
                           edit((value) => ({ ...value, qq_mode: event.target.value as "launch" | "account" }))
                         }
-                      >
-                        <option value="account">复用已登录的 QQ 进程</option>
-                        <option value="launch">由服务启动新的 QQ</option>
-                      </select>
-                    </label>
+                        options={[
+                          { label: "复用已登录的 QQ 进程", value: "account" },
+                          { label: "由服务启动新的 QQ", value: "launch" },
+                        ]}
+                      />
+                    </Field>
                   )}
                 </div>
               </>
@@ -425,8 +404,8 @@ export function OneBotPage({ apiBase }: SlotProps) {
                 disabled={busy}
                 onChange={(update) => edit((value) => ({ ...value, wake_keywords: update(value.wake_keywords) }))}
               />
-              <div className="onebot-toggles">
-                <label className="onebot-check">
+              <div className="channel-toggles">
+                <label className="channel-check">
                   <input
                     type="checkbox"
                     checked={current.receive_image}
@@ -435,7 +414,7 @@ export function OneBotPage({ apiBase }: SlotProps) {
                   />
                   <span>接收图片（≤5MB）</span>
                 </label>
-                <label className="onebot-check">
+                <label className="channel-check">
                   <input
                     type="checkbox"
                     checked={current.receive_video}
@@ -444,7 +423,7 @@ export function OneBotPage({ apiBase }: SlotProps) {
                   />
                   <span>接收视频（≤20MB，仅触发消息）</span>
                 </label>
-                <label className="onebot-check">
+                <label className="channel-check">
                   <input
                     type="checkbox"
                     checked={current.receive_audio}

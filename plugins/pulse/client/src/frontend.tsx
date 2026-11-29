@@ -1,4 +1,5 @@
 import type { ClientConfig, Context, SlotProps } from "cordis-plugin-sdk/client";
+import { Alert, Button, Spinner, ToastProvider, useToast } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
 
 export { default as styles } from "./style.css?inline";
@@ -75,12 +76,12 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
       <header>
         <h3>运行脉搏</h3>
       </header>
-      {loading && <p className="muted">正在连接运行脉搏…</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
+      {loading && (
+        <p className="muted">
+          <Spinner label="正在连接运行脉搏" />
         </p>
       )}
+      {error && <Alert tone="fail">{error}</Alert>}
       {pulse && (
         <dl className="pulse-summary-metrics">
           <div>
@@ -95,14 +96,23 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
           </div>
         </dl>
       )}
-      <button className="button secondary" type="button" onClick={() => navigate(pluginId)}>
+      <Button variant="secondary" onClick={() => navigate(pluginId)}>
         查看运行状态
-      </button>
+      </Button>
     </section>
   );
 }
 
 function PulsePage({ apiBase }: SlotProps) {
+  return (
+    <ToastProvider>
+      <PulsePageBody apiBase={apiBase} />
+    </ToastProvider>
+  );
+}
+
+function PulsePageBody({ apiBase }: { apiBase: string }) {
+  const toast = useToast();
   const { pulse, setPulse, loading, error, setError } = usePulse(apiBase);
   const [resetting, setResetting] = useState(false);
 
@@ -115,6 +125,7 @@ function PulsePage({ apiBase }: SlotProps) {
       if (!response.ok) throw new Error("计数归零失败，请重试。");
       const data: Pulse = await response.json();
       setPulse(data);
+      toast({ title: "计数已归零", tone: "ok" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "计数归零失败。");
     } finally {
@@ -125,21 +136,17 @@ function PulsePage({ apiBase }: SlotProps) {
   return (
     <section className="plugin-page" aria-label="运行脉搏">
       <header className="page-heading">
-        <button
-          className="button secondary"
-          type="button"
-          disabled={loading || resetting || !pulse}
-          onClick={() => void reset()}
-        >
+        <Button variant="secondary" disabled={loading || resetting || !pulse} onClick={() => void reset()}>
           {resetting ? "正在归零…" : "计数归零"}
-        </button>
+        </Button>
       </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
+      {error && <Alert tone="fail">{error}</Alert>}
+      {loading && (
+        <p className="muted" role="status">
+          <Spinner label="正在连接运行脉搏" />
+          正在连接运行脉搏…
         </p>
       )}
-      {loading && <output className="muted">正在连接运行脉搏…</output>}
       {pulse && (
         <dl className="metric-grid" aria-label="插件运行状态">
           <div className="metric-card">

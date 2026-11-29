@@ -10,6 +10,7 @@ export { Status, Badge } from "./badge.js";
 export { Alert } from "./alert.js";
 export { EmptyState } from "./empty-state.js";
 export { Spinner } from "./spinner.js";
+export { TagInput, textToList } from "./tag-input.js";
 export { Dialog } from "./dialog.js";
 export { Select } from "./select.js";
 export { Tooltip } from "./tooltip.js";

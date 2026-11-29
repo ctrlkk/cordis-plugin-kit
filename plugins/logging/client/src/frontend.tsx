@@ -1,17 +1,20 @@
 import type { Context, SlotProps } from "cordis-plugin-sdk/client";
+import { Alert, Badge, EmptyState, Field, Select, Spinner, Status, Tooltip } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
-import { type LogEntry, type LogPage, logLevels } from "../../shared/logs.ts";
+import { type LogEntry, type LogPage, type LogLevel, logLevels } from "../../shared/logs.ts";
+
+export { default as styles } from "./style.css?inline";
 
 const maxEntries = 200;
-const dateFormat = new Intl.DateTimeFormat("zh-CN", {
-  dateStyle: "short",
-  timeStyle: "medium",
-});
-const levelLabels = { debug: "调试", info: "信息", warn: "警告", error: "错误" };
+const fullTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "medium" });
+const shortTime = new Intl.DateTimeFormat("zh-CN", { timeStyle: "medium" });
+const levelLabels = { debug: "调试", info: "信息", warn: "警告", error: "错误" } as const;
+const levelTones = { debug: "neutral", info: "ok", warn: "warn", error: "fail" } as const;
 
 export const inject = ["slots"];
 
 export function apply(ctx: Context) {
+  ctx.slots.registerNav({ id: "logging.nav", order: 20, label: "运行日志", description: "查看宿主与插件的近期日志" });
   ctx.slots.register({ name: "main", id: "logging.page" }, LoggingPage);
 }
 
@@ -62,69 +65,72 @@ function LoggingPage({ apiBase }: SlotProps) {
     };
   }, [apiBase, source, level]);
 
-  const sourceOptions = source && !sources.includes(source) ? [...sources, source] : sources;
+  const knownSources = source && !sources.includes(source) ? [...sources, source] : sources;
+  const sourceOptions = [
+    { value: "", label: "全部来源" },
+    ...knownSources.map((name) => ({ value: name, label: name })),
+  ];
+  const levelOptions = [
+    { value: "", label: "全部等级" },
+    ...logLevels.map((name) => ({ value: name, label: levelLabels[name] })),
+  ];
+
   return (
     <section className="plugin-page" aria-label="运行日志">
-      <div className="inline-actions">
-        <label className="field">
-          来源
-          <select value={source} onChange={(event) => setSource(event.target.value)}>
-            <option value="">全部来源</option>
-            {sourceOptions.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          等级
-          <select value={level} onChange={(event) => setLevel(event.target.value)}>
-            <option value="">全部等级</option>
-            {logLevels.map((name) => (
-              <option key={name} value={name}>
-                {levelLabels[name]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="page-heading">
+        <h2>运行日志</h2>
+        <p>显示当前进程最近的日志，自动刷新。</p>
       </div>
-      <p className="muted">显示当前进程最近的日志，自动刷新。</p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {loading && (
-        <p className="muted" role="status">
+      <div className="log-toolbar">
+        <Field label="来源" htmlFor="logging-source">
+          <Select id="logging-source" value={source} onValueChange={setSource} options={sourceOptions} />
+        </Field>
+        <Field label="等级" htmlFor="logging-level">
+          <Select id="logging-level" value={level} onValueChange={setLevel} options={levelOptions} />
+        </Field>
+        <Status tone={error ? "fail" : "ok"}>{error ? "重试中" : `已加载 ${entries.length} 条`}</Status>
+      </div>
+      {error && <Alert tone="fail">{error}</Alert>}
+      {loading ? (
+        <p className="log-loading" role="status">
+          <Spinner label="正在读取日志" />
           正在读取日志…
         </p>
+      ) : !error && entries.length === 0 ? (
+        <EmptyState title="没有符合条件的日志">调整来源或等级筛选后，新日志会自动出现在这里。</EmptyState>
+      ) : (
+        <ul className="log-list">
+          {entries.toReversed().map((entry) => (
+            <LogRow key={entry.sequence} entry={entry} />
+          ))}
+        </ul>
       )}
-      {!loading && !error && !entries.length && <p className="empty-state">没有符合当前筛选条件的日志。</p>}
-      <ul className="note-list">
-        {entries.toReversed().map((entry) => (
-          <li className="note-card" key={entry.sequence}>
-            <div className="note-meta">
-              <span>
-                <strong>{levelLabels[entry.level]}</strong> · {entry.source}
-              </span>
-              <time dateTime={entry.time}>{dateFormat.format(new Date(entry.time))}</time>
-            </div>
-            <p className="note-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {entry.message}
-            </p>
-            {Object.keys(entry.fields).length > 0 && (
-              <div className="inline-actions muted" style={{ flexWrap: "wrap", overflowWrap: "anywhere" }}>
-                {Object.entries(entry.fields).map(([key, value]) => (
-                  <code key={key}>
-                    {key}={value}
-                  </code>
-                ))}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
     </section>
+  );
+}
+
+function LogRow({ entry }: { entry: LogEntry }) {
+  return (
+    <li className={`log-row is-${entry.level}`}>
+      <div className="log-row-head">
+        <Badge tone={levelTones[entry.level]}>{levelLabels[entry.level]}</Badge>
+        <span className="log-source">{entry.source}</span>
+        <Tooltip content={fullTime.format(new Date(entry.time))}>
+          <time className="log-time" dateTime={entry.time}>
+            {shortTime.format(new Date(entry.time))}
+          </time>
+        </Tooltip>
+      </div>
+      <div className="log-message">{entry.message}</div>
+      {Object.keys(entry.fields).length > 0 && (
+        <div className="log-fields">
+          {Object.entries(entry.fields).map(([key, value]) => (
+            <code key={key}>
+              {key}={String(value)}
+            </code>
+          ))}
+        </div>
+      )}
+    </li>
   );
 }
