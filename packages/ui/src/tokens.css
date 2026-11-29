@@ -1,0 +1,122 @@
+/* cordis-ui 设计令牌：宿主壳与插件页面的唯一颜色/尺寸来源。
+ * 插件样式表禁止出现裸 hex 颜色，一律引用这里的变量。 */
+
+:root {
+  /* 亮色令牌（默认）；暗色由下方媒体查询与手动锁定规则接管，不依赖 light-dark()。 */
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface-hover: #f1f2f4;
+  --text: #17181a;
+  --text-2: #5f646b;
+  --text-3: #90959c;
+  --border: #e4e5e8;
+  --border-strong: #d2d4d8;
+  --inverse-bg: #1b1d20;
+  --inverse-text: #f7f8f9;
+  --focus: #7a7f87;
+
+  /* 功能性状态色（唯一保留的彩色，低饱和） */
+  --ok: #2f9e63;
+  --ok-bg: #edf6f1;
+  --fail: #c2413a;
+  --fail-bg: #faf1f0;
+  --fail-text: #9d3b35;
+  --warn: #a06a1c;
+  --warn-bg: #faf4e8;
+  --warn-text: #7d5211;
+
+  /* 圆角：--radius 沿用壳的 2px 方角审美；浮层类组件用 6px。 */
+  --radius: 2px;
+  --radius-lg: 6px;
+
+  /* 强调色：目前与主按钮（反色）同源，将来引入品牌色只需改这里。 */
+  --accent: #1b1d20;
+  --accent-text: #f7f8f9;
+
+  /* 间距刻度 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* 字号刻度 */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+  --text-2xl: 22px;
+
+  /* 层级：浮层类组件（Dialog/Select/Toast/Tooltip）统一从这里取值。 */
+  --z-dialog: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+
+  /* 浮层投影：仅用于覆盖在内容之上的元素（Dialog/Select 弹层）。 */
+  --overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101112;
+    --surface: #161719;
+    --surface-hover: #1e2023;
+    --text: #e8e9ea;
+    --text-2: #9ba0a7;
+    --text-3: #6d7278;
+    --border: #26282b;
+    --border-strong: #34373b;
+    --inverse-bg: #eceef0;
+    --inverse-text: #141517;
+    --focus: #8b9098;
+
+    --ok: #4cc486;
+    --ok-bg: #17231d;
+    --fail: #e0605a;
+    --fail-bg: #2a1c1b;
+    --fail-text: #e2a49f;
+    --warn: #d9a24a;
+    --warn-bg: #2a2317;
+    --warn-text: #d9b578;
+
+    --accent: #eceef0;
+    --accent-text: #141517;
+
+    --overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* 手动锁定：用户在插件里手动选择过主题时设置该属性，覆盖系统偏好。 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101112;
+  --surface: #161719;
+  --surface-hover: #1e2023;
+  --text: #e8e9ea;
+  --text-2: #9ba0a7;
+  --text-3: #6d7278;
+  --border: #26282b;
+  --border-strong: #34373b;
+  --inverse-bg: #eceef0;
+  --inverse-text: #141517;
+  --focus: #8b9098;
+
+  --ok: #4cc486;
+  --ok-bg: #17231d;
+  --fail: #e0605a;
+  --fail-bg: #2a1c1b;
+  --fail-text: #e2a49f;
+  --warn: #d9a24a;
+  --warn-bg: #2a2317;
+  --warn-text: #d9b578;
+
+  --accent: #eceef0;
+  --accent-text: #141517;
+
+  --overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="light"] { color-scheme: light; }

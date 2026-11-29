@@ -10,6 +10,10 @@
     "./client": {
       "types": "./dist/client.d.ts"
     },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "default": "./dist/ui.js"
+    },
     "./protocol": {
       "types": "./dist/protocol.d.ts"
     },
@@ -25,6 +29,9 @@
       "types": "./dist/shared-modules.d.ts",
       "default": "./dist/shared-modules.js"
     }
+  },
+  "dependencies": {
+    "cordis-ui": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.1.0",

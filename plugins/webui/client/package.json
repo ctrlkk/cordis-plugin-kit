@@ -9,6 +9,7 @@
   "dependencies": {
     "@deepseek-ai/cordis": "4.1.0",
     "cordis-plugin-sdk": "workspace:*",
+    "cordis-ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
