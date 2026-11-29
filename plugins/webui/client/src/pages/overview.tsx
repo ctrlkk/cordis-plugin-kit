@@ -1,6 +1,6 @@
+import type { PluginInfo } from "cordis-plugin-sdk/protocol";
 import type { ClientState } from "../runtime/runtime.ts";
 import type { PendingAction, PluginAction } from "../runtime/use-plugin-host.ts";
-import type { PluginInfo } from "cordis-plugin-sdk/protocol";
 
 export function Overview({
   plugins,

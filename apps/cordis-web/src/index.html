@@ -3,7 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101112" />
     <title>Cordis</title>
+    <style>
+      /* 根插件 CSS 就绪前的窗口期兜底：主题完全由原生 color-scheme 驱动，首帧跟随系统，无 JS。 */
+      html {
+        color-scheme: light dark;
+        /* 降级顺序：不支持 light-dark() 的老浏览器取上一行纯白，只损失暗色首帧不至破相。 */
+        background: #ffffff;
+        background: light-dark(#ffffff, #101112);
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

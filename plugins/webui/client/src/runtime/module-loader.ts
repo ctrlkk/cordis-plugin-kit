@@ -1,11 +1,11 @@
 import * as Cordis from "@deepseek-ai/cordis";
+import type { ClientPlugin } from "cordis-plugin-sdk/client";
+import type { PluginInfo } from "cordis-plugin-sdk/protocol";
+import type { SharedModuleName } from "cordis-plugin-sdk/shared-modules";
 import * as React from "react";
 import * as ReactJSXRuntime from "react/jsx-runtime";
 import * as ReactDOM from "react-dom";
 import * as ReactDOMClient from "react-dom/client";
-import type { ClientPlugin } from "cordis-plugin-sdk/client";
-import type { PluginInfo } from "cordis-plugin-sdk/protocol";
-import type { SharedModuleName } from "cordis-plugin-sdk/shared-modules";
 
 type ModuleFactory = (require: (specifier: string) => unknown) => ClientPlugin;
 export interface ClientBundle {

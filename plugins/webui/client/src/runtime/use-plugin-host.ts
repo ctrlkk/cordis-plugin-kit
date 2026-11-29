@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HostEvent, HostSnapshot, PluginInfo } from "cordis-plugin-sdk/protocol";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ClientRuntime } from "./runtime.ts";
 
 export type PluginAction = "enable" | "disable" | "reload";

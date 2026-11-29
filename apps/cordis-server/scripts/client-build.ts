@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { type BuildOptions, type BuildResult, build } from "esbuild";
 import { type ClientArtifact, clientArtifactFile, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { sharedModuleNames } from "cordis-plugin-sdk/shared-modules";
+import { type BuildOptions, type BuildResult, build } from "esbuild";
 import { atomicWrite, buildErrorMessage, type PluginBuildOptions } from "./plugin-build.ts";
 
 export function clientBuildOptions(options: PluginBuildOptions): BuildOptions {

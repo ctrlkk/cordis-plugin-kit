@@ -8,7 +8,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 
-  /* 灰阶体系：亮色模式 */
+  /* 亮色令牌（默认）；暗色由下方媒体查询与手动锁定规则接管，不依赖 light-dark()。 */
+  color-scheme: light dark;
   --bg: #ffffff;
   --surface: #fafafa;
   --surface-hover: #f1f2f4;
@@ -30,7 +31,32 @@
   --radius: 2px;
 }
 
-[data-theme="dark"] {
+/* 跟随系统：系统暗色时接管令牌（手动锁定亮色时被 :not 排除）。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101112;
+    --surface: #161719;
+    --surface-hover: #1e2023;
+    --text: #e8e9ea;
+    --text-2: #9ba0a7;
+    --text-3: #6d7278;
+    --border: #26282b;
+    --border-strong: #34373b;
+    --inverse-bg: #eceef0;
+    --inverse-text: #141517;
+    --focus: #8b9098;
+
+    --ok: #4cc486;
+    --fail: #e0605a;
+    --fail-bg: #2a1c1b;
+    --fail-text: #e2a49f;
+  }
+}
+
+/* 手动锁定：用户在插件里手动选择过主题时设置该属性，覆盖系统偏好。 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #101112;
   --surface: #161719;
   --surface-hover: #1e2023;
@@ -48,6 +74,7 @@
   --fail-bg: #2a1c1b;
   --fail-text: #e2a49f;
 }
+:root[data-theme="light"] { color-scheme: light; }
 
 /* ---------- 基础 ---------- */
 

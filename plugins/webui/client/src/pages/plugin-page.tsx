@@ -1,8 +1,8 @@
+import type { PluginInfo } from "cordis-plugin-sdk/protocol";
+import { Glyph } from "../components.tsx";
 import type { ClientRuntime, ClientState } from "../runtime/runtime.ts";
 import { Slot } from "../runtime/slots.tsx";
 import type { PendingAction, PluginAction } from "../runtime/use-plugin-host.ts";
-import type { PluginInfo } from "cordis-plugin-sdk/protocol";
-import { Glyph } from "../components.tsx";
 
 export function PluginPage({
   runtime,
