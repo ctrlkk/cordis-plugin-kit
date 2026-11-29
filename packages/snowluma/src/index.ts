@@ -5,10 +5,12 @@ export { configureOneBotWebSocket, createEmptyOneBotConfig } from "./config.ts";
 export type { DownloadSnowLumaOptions, SnowLumaPlatformOptions } from "./download.ts";
 export {
   assertSnowLumaInstallation,
+  DEFAULT_SNOWLUMA_REPO,
   DEFAULT_SNOWLUMA_VERSION,
   downloadSnowLuma,
   ensureSnowLuma,
   getSnowLumaAssetName,
+  normalizeSnowLumaRepo,
 } from "./download.ts";
 export type { SnowLumaErrorKind } from "./errors.ts";
 export { SnowLumaApiError } from "./errors.ts";

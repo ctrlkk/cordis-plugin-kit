@@ -12,6 +12,10 @@ export interface OneBotRuntime {
 export interface OneBotPublicConfig {
   enabled: boolean;
   mode: "builtin" | "external";
+  /** 内置模式的发行包仓库（已规范化为 GitHub 完整链接）。 */
+  snowluma_repo: string;
+  /** 当前内置的 SnowLuma 发行版本，用于展示协议文档链接。 */
+  snowluma_version: string;
   accept_agreement: boolean;
   ws_url: string;
   has_token: boolean;
@@ -43,6 +47,7 @@ export interface OneBotSnapshot extends OneBotPublicConfig {
 export interface OneBotConfigInput {
   enabled: boolean;
   mode: "builtin" | "external";
+  snowluma_repo?: string;
   accept_agreement: boolean;
   ws_url: string;
   token?: string;

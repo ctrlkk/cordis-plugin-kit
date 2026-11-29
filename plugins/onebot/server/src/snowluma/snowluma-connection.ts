@@ -22,6 +22,8 @@ export interface SnowLumaConnectionOptions {
   /** SnowLuma 发行包与运行目录；均位于插件数据目录内。 */
   snowlumaDir: string;
   runtimeDir: string;
+  /** 发行包来源仓库（GitHub 完整链接）；未配置时使用 snowluma 包的默认镜像。 */
+  repo?: string;
   logger: Logger;
   /** SnowLuma 管理页面就绪时回调（仅内置模式）。 */
   onWebUiReady?(webuiUrl: string): void;
@@ -57,7 +59,11 @@ export async function openSnowLumaConnection(
     throw new Error("请配置有效的 qq_id；只有 launch 模式允许省略账号并等待用户登录");
   }
   logger.info("检查 SnowLuma 安装，缺少发行包时将自动下载", { event: "snowluma.ensure" });
-  await ensureSnowLuma(options.snowlumaDir, { download: true, ...(signal ? { signal } : {}) });
+  await ensureSnowLuma(options.snowlumaDir, {
+    download: true,
+    ...(options.repo ? { repo: options.repo } : {}),
+    ...(signal ? { signal } : {}),
+  });
   signal?.throwIfAborted();
   await ensureSnowLumaConsent(settings, signal);
   signal?.throwIfAborted();

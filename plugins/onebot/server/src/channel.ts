@@ -210,6 +210,7 @@ export function createOneBotChannel(options: OneBotChannelOptions) {
       const opening = openSnowLumaConnection(settings, {
         snowlumaDir: options.snowlumaDir,
         runtimeDir: options.runtimeDir,
+        ...(settings.snowluma_repo ? { repo: settings.snowluma_repo } : {}),
         logger,
         onWebUiReady: (webui_url) => {
           if (generation === current) updateStatus({ ...runtime, webui_url });

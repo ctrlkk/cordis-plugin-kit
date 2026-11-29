@@ -11,7 +11,29 @@ import { z } from "zod";
 import { noopLogger, type SnowLumaLogger } from "./logger.ts";
 
 /** 管理 API 与原生资源以此发行版为兼容基线，不自动跟随最新版本。 */
-export const DEFAULT_SNOWLUMA_VERSION = "v2.2.1";
+export const DEFAULT_SNOWLUMA_VERSION = "v2.4.2";
+/** 官方仓库已下架；默认使用仍提供同版本完整发行包的社区镜像。 */
+export const DEFAULT_SNOWLUMA_REPO = "https://github.com/TomyJan/SnowLuma";
+
+const REPO_SLUG = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
+const GITHUB_REPO_URL =
+  /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/i;
+
+/** 只解析 GitHub 仓库，避免把任意主机地址带入发行信息请求。 */
+function parseSnowLumaRepo(value: string | undefined): { owner: string; name: string } {
+  const input = value?.trim() || DEFAULT_SNOWLUMA_REPO;
+  const slug = REPO_SLUG.exec(input);
+  if (slug) return { owner: slug[1]!, name: slug[2]!.replace(/\.git$/, "") };
+  const match = GITHUB_REPO_URL.exec(input);
+  if (!match) throw new Error("SnowLuma 仓库必须是 GitHub 完整链接 https://github.com/owner/repo");
+  return { owner: match[1]!, name: match[2]! };
+}
+
+/** 统一为完整 GitHub 链接；兼容旧配置中的 `owner/repo` 写法。 */
+export function normalizeSnowLumaRepo(value: string | undefined): string {
+  const { owner, name } = parseSnowLumaRepo(value);
+  return `https://github.com/${owner}/${name}`;
+}
 
 export interface SnowLumaPlatformOptions {
   platform?: NodeJS.Platform;
@@ -55,6 +77,8 @@ export function assertSnowLumaInstallation(directory: string, options: SnowLumaP
 
 export interface DownloadSnowLumaOptions extends SnowLumaPlatformOptions {
   version?: string;
+  /** 发行包来源仓库；默认 DEFAULT_SNOWLUMA_REPO。 */
+  repo?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
   fetch?: typeof globalThis.fetch;
@@ -149,6 +173,8 @@ export async function downloadSnowLuma(targetDirectory: string, options: Downloa
   const directory = resolve(targetDirectory);
   if (existsSync(directory)) throw new Error("SnowLuma 安装目录已存在，请使用新的目录安装或升级");
   const version = options.version ?? DEFAULT_SNOWLUMA_VERSION;
+  const { owner, name: repoName } = parseSnowLumaRepo(options.repo);
+  const repo = `https://github.com/${owner}/${repoName}`;
   const name = getSnowLumaAssetName(version, options);
   const tag = version.startsWith("v") ? version : `v${version}`;
   const fetcher = options.fetch ?? globalThis.fetch;
@@ -160,7 +186,7 @@ export async function downloadSnowLuma(targetDirectory: string, options: Downloa
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   signal.throwIfAborted();
-  const metadata = await fetcher(`https://api.github.com/repos/SnowLuma/SnowLuma/releases/tags/${tag}`, {
+  const metadata = await fetcher(`https://api.github.com/repos/${owner}/${repoName}/releases/tags/${tag}`, {
     headers: { Accept: "application/vnd.github+json", "User-Agent": "FatFish-SnowLuma" },
     signal,
   });
@@ -175,7 +201,7 @@ export async function downloadSnowLuma(targetDirectory: string, options: Downloa
   await mkdir(dirname(directory), { recursive: true });
   const temporary = await mkdtemp(join(dirname(directory), ".fatfish-snowluma-"));
   try {
-    logger.info({ version: tag, asset: name }, "下载 SnowLuma");
+    logger.info({ version: tag, asset: name, repo }, "下载 SnowLuma");
     const response = await fetcher(asset.browser_download_url, { signal });
     if (!response.ok || !response.body) throw new Error(`下载 SnowLuma 失败 (HTTP ${response.status})`);
     const archive = join(temporary, name);

@@ -3,6 +3,7 @@ import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import { createReplyMedia } from "message-kit";
+import { DEFAULT_SNOWLUMA_VERSION, normalizeSnowLumaRepo } from "snowluma";
 import type { DispatchAttachment } from "./attachment.ts";
 import { createOneBotChannel } from "./channel.ts";
 import { configSchema, connectionKey, defaults, inputSchema, mergeConfig, type SnowLumaSettings } from "./config.ts";
@@ -54,6 +55,8 @@ export default {
       return {
         enabled: current.enabled,
         mode: current.mode,
+        snowluma_repo: normalizeSnowLumaRepo(current.snowluma_repo),
+        snowluma_version: DEFAULT_SNOWLUMA_VERSION,
         accept_agreement: current.accept_agreement,
         ws_url: current.ws_url,
         has_token: !!current.token,

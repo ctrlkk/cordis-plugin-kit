@@ -10,6 +10,7 @@ type Scope = { mode: "whitelist" | "blacklist"; ids: string[] };
 interface Draft {
   enabled: boolean;
   mode: "builtin" | "external";
+  snowluma_repo: string;
   accept_agreement: boolean;
   ws_url: string;
   token: string;
@@ -39,6 +40,7 @@ function baselineOf(snapshot: OneBotPublicConfig) {
   return JSON.stringify([
     snapshot.enabled,
     snapshot.mode,
+    snapshot.snowluma_repo,
     snapshot.accept_agreement,
     snapshot.ws_url,
     snapshot.has_token,
@@ -59,6 +61,7 @@ function draftOf(snapshot: OneBotPublicConfig): Draft {
   return {
     enabled: snapshot.enabled,
     mode: snapshot.mode,
+    snowluma_repo: snapshot.snowluma_repo,
     accept_agreement: snapshot.accept_agreement,
     ws_url: snapshot.ws_url,
     token: "",
@@ -329,11 +332,27 @@ export function OneBotPage({ apiBase }: SlotProps) {
 
             {current.mode === "builtin" && (
               <>
+                <div className="onebot-field-grid">
+                  <label className="field">
+                    <span>SnowLuma 仓库</span>
+                    <input
+                      placeholder="https://github.com/owner/repo"
+                      value={current.snowluma_repo}
+                      autoComplete="off"
+                      disabled={busy}
+                      onChange={(event) => edit((value) => ({ ...value, snowluma_repo: event.target.value }))}
+                    />
+                  </label>
+                </div>
+                <p className="muted">
+                  官方仓库已下架；请填写仍提供 {data.snowluma_version} 发行包的 GitHub 完整链接，留空则使用默认镜像
+                  https://github.com/TomyJan/SnowLuma。更换仓库不会自动替换已经安装的发行包。
+                </p>
                 <div className="onebot-consent" role="group" aria-label="协议同意">
                   <p className="muted">
                     内置模式会下载非官方工具 SnowLuma 并注入 QQ 客户端，可能带来账号风险。启用前请阅读并同意：
                     <a
-                      href="https://github.com/SnowLuma/SnowLuma/blob/main/EULA.md"
+                      href={`${data.snowluma_repo}/blob/${data.snowluma_version}/EULA.md`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -341,7 +360,7 @@ export function OneBotPage({ apiBase }: SlotProps) {
                     </a>
                     与
                     <a
-                      href="https://github.com/SnowLuma/SnowLuma/blob/main/PRIVACY.md"
+                      href={`${data.snowluma_repo}/blob/${data.snowluma_version}/PRIVACY.md`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

@@ -1,3 +1,4 @@
+import { DEFAULT_SNOWLUMA_REPO, normalizeSnowLumaRepo } from "snowluma";
 import { z } from "zod";
 
 export interface Scope {
@@ -16,6 +17,8 @@ const defaultScope: Scope = { mode: "whitelist", ids: [] };
 export const configSchema = z.object({
   enabled: z.boolean(),
   mode: z.enum(["builtin", "external"]),
+  /** 内置模式的发行包来源（GitHub 完整链接）；缺省时沿用默认镜像，兼容旧配置文件。 */
+  snowluma_repo: z.string().trim().max(200).optional(),
   /** 单一开关：勾选即视为同时同意 EULA 与隐私政策。 */
   accept_agreement: z.boolean(),
   ws_url: z.string().trim().max(2048),
@@ -37,6 +40,7 @@ export type SnowLumaSettings = z.infer<typeof configSchema>;
 export const defaults: SnowLumaSettings = {
   enabled: false,
   mode: "builtin",
+  snowluma_repo: DEFAULT_SNOWLUMA_REPO,
   accept_agreement: false,
   ws_url: "",
   token: "",
@@ -51,7 +55,25 @@ export const defaults: SnowLumaSettings = {
 };
 
 /** 页面提交的配置；token 可省略，表示沿用已保存的值。 */
-export const inputSchema = configSchema.extend({ token: z.string().trim().max(512).optional() });
+export const inputSchema = configSchema.extend({
+  token: z.string().trim().max(512).optional(),
+  snowluma_repo: z
+    .string()
+    .trim()
+    .max(200)
+    .refine(
+      (value) => {
+        try {
+          normalizeSnowLumaRepo(value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { message: "SnowLuma 仓库必须是完整链接 https://github.com/owner/repo" },
+    )
+    .optional(),
+});
 export type SnowLumaConfigInput = z.infer<typeof inputSchema>;
 
 /** 合并提交与现有配置：同一连接目标下留空的 token 保持不变。 */
@@ -59,6 +81,8 @@ export function mergeConfig(current: SnowLumaSettings, input: SnowLumaConfigInpu
   const keepToken = input.mode === current.mode && input.ws_url === current.ws_url;
   return {
     ...input,
+    // 请求未携带该字段时保留旧值；显式留空则回到默认仓库。
+    snowluma_repo: normalizeSnowLumaRepo(input.snowluma_repo ?? current.snowluma_repo),
     token: input.token || (keepToken ? current.token : ""),
     qq_mode: input.qq_mode,
     qq_id: input.qq_id,
@@ -70,6 +94,7 @@ export function connectionKey(config: SnowLumaSettings) {
   return JSON.stringify([
     config.enabled,
     config.mode,
+    config.snowluma_repo ?? DEFAULT_SNOWLUMA_REPO,
     config.ws_url,
     config.token,
     config.qq_mode ?? null,
