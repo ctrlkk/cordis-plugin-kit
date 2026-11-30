@@ -19,7 +19,7 @@ export interface SplitterSettings {
 }
 
 export interface PiAgentSettings {
-  /** 默认关闭；配置好模型与凭据后打开，才会接入消息调度。关闭时可以使用调度器的测试 Agent。 */
+  /** 默认关闭；配置好模型与凭据后打开，才会接入消息调度。 */
   enabled: boolean;
   model: ModelSelection;
   splitter: SplitterSettings;

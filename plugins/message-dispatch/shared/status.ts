@@ -8,7 +8,6 @@ export interface DispatchStatus {
   settings: DispatchSettings;
   /** 当前接入的 Agent 名称；未接入时为 null。 */
   agent: string | null;
-  testAgentEnabled: boolean;
   sessions: number;
   pendingMessages: number;
   activeTurns: number;

@@ -21,14 +21,6 @@ function workspaceRoot(dataDir: string) {
   return join(dataDir, "..", "..", "workspace");
 }
 
-/** 内置的回声 Agent：在接入真实 Agent 前验证“渠道 → 调度 → 回复”整条链路。 */
-const testAgent: Agent = {
-  name: "测试 Agent",
-  async run({ input, onReply }) {
-    await onReply({ groups: [[`消息调度测试：本批收到 ${input.messages.length} 条消息。`]] });
-  },
-};
-
 export default {
   name: "message-dispatch",
   inject: ["webui"],
@@ -41,7 +33,6 @@ export default {
     });
     const workspace: Workspace = createWorkspace(workspaceRoot(dataDir));
     let agent: Agent | undefined;
-    let removeTestAgent: (() => void) | undefined;
     let stopped = false;
 
     const loop = createQueueLoop({
@@ -73,7 +64,6 @@ export default {
     const status = (): DispatchStatus => ({
       settings: settings.get(),
       agent: dispatch.agentName,
-      testAgentEnabled: agent === testAgent,
       ...loop.stats(),
     });
 
@@ -95,19 +85,6 @@ export default {
         debounce_ms: result.data.debounce_ms,
         max_queue: result.data.max_queue,
       });
-      return c.json(status());
-    });
-    app.post("/test-agent", (c) => {
-      if (stopped) return c.json({ error: "消息调度已停用。" }, 503);
-      if (agent === testAgent) return c.json(status());
-      if (agent) return c.json({ error: `已有 Agent（${agent.name ?? "未命名"}）接入消息调度。` }, 409);
-      removeTestAgent = dispatch.registerAgent(testAgent);
-      return c.json(status());
-    });
-    app.delete("/test-agent", (c) => {
-      // 注销函数自带身份校验，不会误删后来接入的其他 Agent。
-      removeTestAgent?.();
-      removeTestAgent = undefined;
       return c.json(status());
     });
 

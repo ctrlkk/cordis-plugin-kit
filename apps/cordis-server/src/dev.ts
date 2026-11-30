@@ -44,6 +44,7 @@ try {
     {
       app: host.app,
       logger: host.logger,
+      root: host.root,
       async dispose() {
         try {
           await host.dispose();

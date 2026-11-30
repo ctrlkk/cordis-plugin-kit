@@ -168,7 +168,7 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
                     ? `已注册，但调度器当前接入的是「${data.agent ?? "未知"}」。`
                     : data.settings.enabled
                       ? "已启用，但尚未接入消息调度。请确认「消息调度」插件已启用。"
-                      : "未启用：不接入消息调度，可以使用调度器的测试 Agent。改动在保存后生效。"}
+                      : "未启用：不接入消息调度。改动在保存后生效。"}
               </Alert>
               {data.model.status === "error" && <Alert tone="fail">{data.model.error}</Alert>}
               {data.model.status === "ok" && data.model.model && (

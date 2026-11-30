@@ -440,6 +440,8 @@ export async function createPluginHost(options: HostOptions) {
   return {
     app,
     logger,
+    /** 宿主根 context；fiber-less 访问可直接读取插件提供的服务（如 messageDispatch）。 */
+    root,
     async dispose() {
       disposed = true;
       clearTimeout(artifactTimer);

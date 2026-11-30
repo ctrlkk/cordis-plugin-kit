@@ -31,11 +31,6 @@ export function DispatchPage({ apiBase, meta, navigate }: SlotProps) {
     );
   }
 
-  async function toggleTestAgent() {
-    if (!status) return;
-    await request("/test-agent", status.testAgentEnabled ? "DELETE" : "POST", undefined, "切换测试 Agent 失败。");
-  }
-
   return (
     <section className="plugin-page" aria-label="消息调度">
       <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
@@ -99,27 +94,6 @@ export function DispatchPage({ apiBase, meta, navigate }: SlotProps) {
                 </Button>
               </div>
             </form>
-          </section>
-
-          <section aria-labelledby="dispatch-test-agent-title">
-            <div className="section-heading">
-              <h2 id="dispatch-test-agent-title">测试 Agent</h2>
-            </div>
-            <p className="muted">
-              接入真实 Agent 之前，用它验证“渠道 → 调度 → 回复”整条链路：每个触发回复的批次都会向原会话回报消息条数。
-            </p>
-            <div className="inline-actions">
-              <Button
-                variant="secondary"
-                disabled={busy || (!status.testAgentEnabled && status.agent !== null)}
-                onClick={() => void toggleTestAgent()}
-              >
-                {status.testAgentEnabled ? "关闭测试 Agent" : "启用测试 Agent"}
-              </Button>
-              {status.agent !== null && !status.testAgentEnabled && (
-                <span className="muted">已有 Agent（{status.agent}）接入，不能再启用测试 Agent。</span>
-              )}
-            </div>
           </section>
         </>
       )}

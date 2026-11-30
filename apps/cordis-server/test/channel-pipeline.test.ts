@@ -177,7 +177,7 @@ test("Pi Agent 默认不接入调度器；启用后成为调度器的 Agent，�
   expect(disabled.result).toMatchObject({ registered: false, agent: null });
 });
 
-test("QQ Bot 接入调度器：入站消息经防抖合并后由测试 Agent 回复原会话", async () => {
+test("QQ Bot 接入调度器：入站消息经防抖合并后由 Agent 回复原会话", async () => {
   const configured = await call("/qqbot/config", "PUT", {
     enabled: true,
     app_id: "app",
@@ -188,7 +188,24 @@ test("QQ Bot 接入调度器：入站消息经防抖合并后由测试 Agent 回
   expect((configured.result as QQBotSnapshot).runtime.status).toBe("connecting");
 
   await call("/message-dispatch/settings", "PUT", { debounce_ms: 1000, max_queue: 10, preprocess_group_media: true });
-  await call("/message-dispatch/test-agent", "POST");
+  // 测试自带回声 Agent（结构与 message-contract 的 Agent 兼容），经 Cordis 服务注册，
+  // 不依赖调度器内置的测试入口。
+  const echoAgent = {
+    name: "回声 Agent",
+    async run({
+      input,
+      onReply,
+    }: {
+      input: { messages: { length: number }[] };
+      onReply: (output: { groups: string[][] }) => Promise<void>;
+    }) {
+      await onReply({ groups: [[`消息调度测试：本批收到 ${input.messages.length} 条消息。`]] });
+    },
+  };
+  const dispatch = host.root as unknown as {
+    messageDispatch: { registerAgent(agent: typeof echoAgent): () => void };
+  };
+  dispatch.messageDispatch.registerAgent(echoAgent);
 
   await vi.waitFor(async () => expect(await qqbotState()).toMatchObject({ runtime: { status: "ready" } }), {
     timeout: 5000,
