@@ -111,7 +111,9 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
           </div>
           <div>
             <dt>堆内存</dt>
-            <dd>{formatMemory(pulse.memory.heapUsed)} / {formatMemory(pulse.memory.heapTotal)}</dd>
+            <dd>
+              {formatMemory(pulse.memory.heapUsed)} / {formatMemory(pulse.memory.heapTotal)}
+            </dd>
           </div>
         </dl>
       )}

@@ -1,0 +1,17 @@
+{
+  "name": "plugin-pi-sessions-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "pnpm --filter cordis-plugin-sdk build && tsc --noEmit -p tsconfig.json",
+    "build": "pnpm typecheck && pnpm --filter cordis-server plugin:server pi-sessions"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "cordis-plugin-sdk": "workspace:*",
+    "hono": "^4.12.31",
+    "json-config": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

@@ -538,6 +538,37 @@ importers:
         specifier: 1.5.0
         version: 1.5.0(@aws-sdk/credential-provider-node@3.972.99)(@smithy/signature-v4@5.7.5)(supports-color@9.4.0)(undici@8.12.3)(ws@8.23.0)(zod@4.6.7)
 
+  plugins/pi-sessions/client:
+    dependencies:
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      react:
+        specifier: ^19.2.8
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.0
+
+  plugins/pi-sessions/server:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
+      cordis-plugin-sdk:
+        specifier: workspace:*
+        version: link:../../../packages/plugin-sdk
+      hono:
+        specifier: ^4.12.31
+        version: 4.13.19
+      json-config:
+        specifier: workspace:*
+        version: link:../../../packages/json-config
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   plugins/pulse/client:
     dependencies:
       cordis-plugin-sdk:

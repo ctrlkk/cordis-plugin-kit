@@ -1,0 +1,5 @@
+{
+  "id": "pi-sessions",
+  "name": "Pi 会话查看",
+  "description": "浏览 Pi Agent 产生的会话记录文件（JSONL），查看每一轮对话、模型切换与工具调用详情。"
+}

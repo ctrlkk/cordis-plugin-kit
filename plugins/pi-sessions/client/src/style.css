@@ -1,0 +1,217 @@
+.pi-sessions-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.session-card:hover,
+.session-card:focus-visible {
+  border-color: var(--ok);
+  border-left-color: var(--ok);
+}
+
+.session-card-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.session-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-card-meta .session-model {
+  color: var(--ok);
+}
+
+.session-detail-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.session-detail-header h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.session-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.entry-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+/* 用户消息：蓝色。 */
+.entry-row[data-role="user"] {
+  border-color: rgba(63, 131, 248, 0.45);
+  border-left-color: rgb(63, 131, 248);
+  background: rgba(63, 131, 248, 0.07);
+}
+
+/* 助手消息：绿色（沿用主题 ok 色）。 */
+.entry-row[data-role="assistant"] {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+
+/* 系统消息：弱化、虚线。 */
+.entry-row[data-role="system"] {
+  border-style: dashed;
+  border-left-style: solid;
+  border-left-color: var(--border-strong);
+  background: transparent;
+  opacity: 0.8;
+}
+
+/* 工具结果：琥珀色（沿用主题 warn 色）。 */
+.entry-row[data-role="toolResult"] {
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+
+/* 元事件（模型切换、会话信息等）：居中弱化，与消息区分。 */
+.entry-row.entry-meta {
+  border-style: dashed;
+  border-left-color: var(--border-strong);
+  background: transparent;
+}
+
+.entry-row.entry-meta .entry-role {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.entry-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-role {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.entry-row[data-role="user"] .entry-role {
+  color: rgb(63, 131, 248);
+}
+
+.entry-row[data-role="assistant"] .entry-role {
+  color: var(--ok);
+}
+
+.entry-row[data-role="system"] .entry-role {
+  color: var(--text-3);
+}
+
+.entry-row[data-role="toolResult"] .entry-role {
+  color: var(--warn);
+}
+
+.entry-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.entry-error {
+  margin: 0;
+  color: var(--fail-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.entry-details summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  user-select: none;
+}
+
+/* 思考过程：紫色。 */
+.entry-details.thinking summary {
+  color: rgb(139, 109, 255);
+}
+
+.entry-details.thinking pre {
+  background: rgba(139, 109, 255, 0.08);
+}
+
+/* 工具调用：青色。 */
+.entry-details.toolcall summary {
+  color: rgb(32, 168, 166);
+}
+
+.entry-details.toolcall pre {
+  background: rgba(32, 168, 166, 0.08);
+}
+
+.entry-details.raw summary {
+  color: var(--text-3);
+}
+
+.entry-details pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow: auto;
+  max-height: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
