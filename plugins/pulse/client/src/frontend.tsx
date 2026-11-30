@@ -22,6 +22,17 @@ interface Pulse {
   startedAt: string;
   now: string;
   pid: number;
+  memory: {
+    rss: number;
+    heapTotal: number;
+    heapUsed: number;
+    external: number;
+    arrayBuffers: number;
+  };
+}
+
+function formatMemory(bytes: number) {
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function usePulse(apiBase: string) {
@@ -94,6 +105,14 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
               <time dateTime={pulse.startedAt}>{new Date(pulse.startedAt).toLocaleString("zh-CN")}</time>
             </dd>
           </div>
+          <div>
+            <dt>进程内存（RSS）</dt>
+            <dd>{formatMemory(pulse.memory.rss)}</dd>
+          </div>
+          <div>
+            <dt>堆内存</dt>
+            <dd>{formatMemory(pulse.memory.heapUsed)} / {formatMemory(pulse.memory.heapTotal)}</dd>
+          </div>
         </dl>
       )}
       <Button variant="secondary" onClick={() => navigate(pluginId)}>
@@ -157,6 +176,24 @@ function PulsePageBody({ apiBase }: { apiBase: string }) {
           <div className="metric-card">
             <dt className="metric-label">进程 PID</dt>
             <dd className="metric-value">{pulse.pid}</dd>
+          </div>
+          <div className="metric-card">
+            <dt className="metric-label">进程内存（RSS）</dt>
+            <dd className="metric-value">{formatMemory(pulse.memory.rss)}</dd>
+          </div>
+          <div className="metric-card">
+            <dt className="metric-label">堆内存（已用 / 总量）</dt>
+            <dd className="metric-value">
+              {formatMemory(pulse.memory.heapUsed)} / {formatMemory(pulse.memory.heapTotal)}
+            </dd>
+          </div>
+          <div className="metric-card">
+            <dt className="metric-label">外部内存</dt>
+            <dd className="metric-value">{formatMemory(pulse.memory.external)}</dd>
+          </div>
+          <div className="metric-card">
+            <dt className="metric-label">ArrayBuffers</dt>
+            <dd className="metric-value">{formatMemory(pulse.memory.arrayBuffers)}</dd>
           </div>
           <div className="metric-card">
             <dt className="metric-label">本次启用时间</dt>

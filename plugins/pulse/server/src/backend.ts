@@ -19,6 +19,7 @@ export default {
       startedAt,
       now: new Date().toISOString(),
       pid: process.pid,
+      memory: process.memoryUsage(),
     });
     const app = new Hono();
     app.get("/", (c) => c.json(snapshot()));
