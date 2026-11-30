@@ -33,12 +33,10 @@ vi.mock("../src/pi-runtime.ts", () => ({
 vi.mock("../src/pi-session.ts", () => ({
   createSessionStore: () => ({ open: vi.fn().mockResolvedValue({ getSessionName: () => "session" }) }),
 }));
-vi.mock("../src/system-context.ts", () => ({ injectSystemContext: vi.fn() }));
 vi.mock("../src/workspace-extensions.ts", () => ({ getWorkspaceExtensionPaths: vi.fn().mockResolvedValue([]) }));
 
 import { createPiAgent } from "../src/agent.ts";
 import { createConfiguredModelRuntime } from "../src/pi-runtime.ts";
-import { injectSystemContext } from "../src/system-context.ts";
 import { getWorkspaceExtensionPaths } from "../src/workspace-extensions.ts";
 
 const settings = {
@@ -69,7 +67,8 @@ function createWorkspace(): Workspace {
 function createSession(options: { reply?: string; prompt?: () => Promise<void> } = {}) {
   const prompt = vi.fn(async () => {
     await options.prompt?.();
-    await session.agent.finishTurn?.({ toolResults: [{}] }, undefined);
+    const decision = await session.agent.finishTurn?.({ message: { stopReason: "toolUse" }, toolResults: [{}] });
+    if (decision?.action === "end") return;
     await emitAgentEvent({
       type: "message_end",
       message: {
@@ -83,7 +82,10 @@ function createSession(options: { reply?: string; prompt?: () => Promise<void> }
     model: { inputLimits: { images: { resize: { maxWidth: 1024 } } } },
     agent: {
       finishTurn: undefined as
-        | ((turn: { toolResults: unknown[] }, signal?: AbortSignal) => Promise<unknown>)
+        | ((turn: {
+            message: { stopReason: string };
+            toolResults: unknown[];
+          }) => Promise<{ action: string } | undefined>)
         | undefined,
       subscribe: (handler: typeof emitAgentEvent) => {
         emitAgentEvent = handler;
@@ -94,7 +96,6 @@ function createSession(options: { reply?: string; prompt?: () => Promise<void> }
     subscribe: () => vi.fn(),
     bindExtensions: vi.fn(),
     prompt,
-    steer: vi.fn(),
     abort: vi.fn(),
     extensionRunner: { emit: vi.fn() },
     dispose: vi.fn(),
@@ -112,7 +113,7 @@ function createRunInput(overrides: Partial<AgentRunInput> = {}): AgentRunInput {
   };
 }
 
-test("把序列化后的输入传给 prompt，工具循环中插入新消息，回复按片段交给渠道", async () => {
+test("在工具循环边界用同一会话的下一次 prompt 接收新消息，回复按片段交给渠道", async () => {
   const input: AgentInput = { messages: [] };
   const steering: AgentInput = {
     messages: [{ sender: { id: "1", nickname: "用户" }, time: new Date(), content: [{ type: "text", text: "追加" }] }],
@@ -160,6 +161,7 @@ test("把序列化后的输入传给 prompt，工具循环中插入新消息，�
       systemPrompt: expect.stringContaining("<role>\n角色\n</role>\n<capabilities>"),
       noExtensions: true,
       additionalExtensionPaths: [],
+      extensionFactories: [expect.any(Function)],
     }),
   );
   expect(mocks.inMemory).toHaveBeenCalledWith({
@@ -167,14 +169,18 @@ test("把序列化后的输入传给 prompt，工具循环中插入新消息，�
     cacheWarming: "off",
     enableAnalytics: false,
   });
-  expect(injectSystemContext).toHaveBeenCalledTimes(2);
   expect(getWorkspaceExtensionPaths).toHaveBeenCalledWith("/workspace");
-  expect(session.prompt).toHaveBeenCalledExactlyOnceWith(
+  expect(session.prompt).toHaveBeenCalledTimes(2);
+  expect(session.prompt).toHaveBeenNthCalledWith(
+    1,
     expect.stringContaining('<user_input user_id="1" date='),
     expect.objectContaining({ expandPromptTemplates: false, source: "rpc" }),
   );
-  expect(session.steer).toHaveBeenCalledTimes(1);
-  expect(String(session.steer.mock.calls[0]?.[0])).toContain("追加");
+  expect(session.prompt).toHaveBeenNthCalledWith(
+    2,
+    expect.stringContaining("追加"),
+    expect.objectContaining({ expandPromptTemplates: false, source: "rpc" }),
+  );
   expect(onReply).toHaveBeenCalledExactlyOnceWith({
     groups: [
       ["第一句"],

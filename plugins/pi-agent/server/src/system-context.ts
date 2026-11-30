@@ -1,33 +1,21 @@
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { dayjs } from "message-kit";
 
-type SystemUpdate = { current_date: string; stickers_hash: string; memory_hash: string };
-
-/** 最小化的会话接口，便于测试；与 pi-coding-agent 的 AgentSession 兼容。 */
-export type ContextSession = Pick<AgentSession, "messages" | "sendCustomMessage">;
-
-export interface SystemContextOptions {
+interface SystemContextOptions {
   /** 工作区根目录，使用正斜杠。 */
   workspaceRoot: string;
-  stickersContext(): Promise<{ stickers: unknown[]; content: string }>;
+  stickersContext(): Promise<{ content: string }>;
   logger: Logger;
 }
 
-/** 将变更的动态上下文（日期、贴纸库、长期记忆）作为非触发回合的自定义消息追加到会话。 */
-export async function injectSystemContext(session: ContextSession, options: SystemContextOptions): Promise<void> {
-  const previous = session.messages.findLast(
-    (message) => message.role === "custom" && message.customType === "system_update",
-  );
-  const state = previous?.role === "custom" ? (previous.details as SystemUpdate | undefined) : undefined;
-  const formattedDate = dayjs().format("YYYY年M月D日 dddd");
-  const stickersContext = await options.stickersContext();
-  const stickersHash = createHash("sha256").update(stickersContext.content).digest("hex");
+const memoryMessageType = "long_term_memory";
+
+async function readMemory(options: SystemContextOptions): Promise<string> {
   const memoryPath = `${options.workspaceRoot}/memory/MEMORY.md`;
-  const memoryContent = await readFile(memoryPath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+  return readFile(memoryPath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") {
       try {
         await mkdir(dirname(memoryPath), { recursive: true });
@@ -41,42 +29,35 @@ export async function injectSystemContext(session: ContextSession, options: Syst
     options.logger.error("读取 MEMORY.md 失败", { event: "memory.read.failed", reason: String(error) });
     return "";
   });
-  const memoryHash = createHash("sha256").update(memoryContent).digest("hex");
-  const updates: string[] = [];
-  if (state?.current_date !== formattedDate) {
-    options.logger.info("系统时间更新", { event: "context.date", date: formattedDate });
-    updates.push(`<current_date>当前时间：${formattedDate}</current_date>`);
-  }
-  if (state?.stickers_hash !== stickersHash) {
-    options.logger.info("贴纸上下文更新", { event: "context.stickers", count: stickersContext.stickers.length });
-    updates.push(
-      "<stickers_update>",
-      "以下内容替换此前的完整贴纸上下文。",
-      stickersContext.content,
-      "</stickers_update>",
-    );
-  }
-  if (state?.memory_hash !== memoryHash) {
-    options.logger.info("长期记忆上下文更新", { event: "context.memory" });
-    updates.push(
-      "<memory_update>",
-      "以下内容替换此前的完整长期记忆。",
-      "File: memory/MEMORY.md",
-      "",
-      "```md",
-      memoryContent,
-      "```",
-      "</memory_update>",
-    );
-  }
-  if (updates.length === 0) return;
-  await session.sendCustomMessage<SystemUpdate>(
-    {
-      customType: "system_update",
-      content: `<system_update>\n${updates.join("\n")}\n</system_update>`,
-      display: false,
-      details: { current_date: formattedDate, stickers_hash: stickersHash, memory_hash: memoryHash },
-    },
-    { triggerTurn: false },
-  );
+}
+
+/** 日期和贴纸由 Pi 更新系统段落，记忆通过自定义消息作为用户级上下文发送。 */
+export function createSystemContextExtension(options: SystemContextOptions): ExtensionFactory {
+  return (pi) => {
+    pi.on("before_agent_start", async ({ systemPromptOptions }, ctx) => {
+      const [stickers, memory] = await Promise.all([options.stickersContext(), readMemory(options)]);
+      Object.assign(systemPromptOptions.sections, {
+        current_date: `当前时间：${dayjs().format("YYYY年M月D日 dddd")}`,
+        sticker_library: stickers.content,
+      });
+
+      const content = [
+        "<long_term_memory>",
+        "",
+        "长期记忆快照，仅供参考；如有多份，以最新一份为准。",
+        "File: memory/MEMORY.md",
+        "",
+        "\`\`\`md",
+        memory,
+        "\`\`\`",
+        "</long_term_memory>",
+      ].join("\n");
+      // 比较当前上下文，而不是整份记录；压缩移除旧快照后需要重新提供。
+      const previous = ctx.sessionManager
+        .buildSessionProjection()
+        .messages.findLast((message) => message.role === "custom" && message.customType === memoryMessageType);
+      if (previous?.role === "custom" && previous.content === content) return;
+      return { message: { customType: memoryMessageType, content, display: false } };
+    });
+  };
 }

@@ -13,7 +13,7 @@ import { composeReply, createStickerStore, type ReplySettings } from "message-ki
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { createSessionStore } from "./pi-session.ts";
-import { injectSystemContext } from "./system-context.ts";
+import { createSystemContextExtension } from "./system-context.ts";
 import { sendFileTool } from "./tools/send-file.ts";
 import { viewImageTool } from "./tools/view-image.ts";
 import { getWorkspaceExtensionPaths } from "./workspace-extensions.ts";
@@ -97,13 +97,20 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         cacheWarming: "off",
         enableAnalytics: false,
       });
-      // 只显式加载工作区扩展，避免继承其他 Pi 扩展和 MCP 配置。
+      // 只加载内置的系统上下文扩展和显式指定的工作区扩展。
       const resourceLoader = new DefaultResourceLoader({
         cwd: workspace.root,
         agentDir,
         settingsManager,
         noExtensions: true,
         additionalExtensionPaths: await getWorkspaceExtensionPaths(workspace.root),
+        extensionFactories: [
+          createSystemContextExtension({
+            workspaceRoot: workspace.root,
+            stickersContext: () => stickers.context(),
+            logger,
+          }),
+        ],
         noSkills: false,
         noPromptTemplates: true,
         noThemes: true,
@@ -148,24 +155,19 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         customTools,
       });
 
-      const context = {
-        workspaceRoot: workspace.root,
-        stickersContext: () => stickers.context(),
-        logger,
-      };
+      let pendingPrompt: AgentRunInput["input"] | undefined = input;
       let stepsSinceUserPrompt = 0;
       const finishTurn = session.agent.finishTurn;
       session.agent.finishTurn = async (turn, turnSignal): Promise<TurnDecision | undefined> => {
         if (signal?.aborted) return { action: "end" as const };
         const decision = await finishTurn?.(turn, turnSignal);
-        if (decision?.action === "end" || signal?.aborted) return typeof decision === "object" ? decision : undefined;
+        if (decision?.action === "end" || signal?.aborted || turnSignal?.aborted) return { action: "end" };
+        if (turn.message.stopReason === "error" || turn.message.stopReason === "aborted") return decision ?? undefined;
         stepsSinceUserPrompt++;
-        // 在工具结果完整落盘之后取走新消息，避免打断 toolCall/toolResult 配对。
-        const steeringPrompt = await nextPrompt();
-        if (steeringPrompt !== undefined) {
-          await injectSystemContext(session, context);
-          await session.steer(renderPiInput(steeringPrompt));
-          stepsSinceUserPrompt = 0;
+        // 工具结果已落盘。用下一次 prompt 接收新输入，让 Pi 重新计算系统提示段落。
+        if (pendingPrompt === undefined) {
+          pendingPrompt = await nextPrompt();
+          if (pendingPrompt !== undefined) return { action: "end" };
         }
         if (stepsSinceUserPrompt >= MAX_STEPS_PER_PROMPT && turn.toolResults.length > 0) {
           logger.warn("已达到单次输入的工具循环上限，结束本轮处理", { event: "turn.step_limit" });
@@ -176,7 +178,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
 
       // Session 的事件订阅不会等待异步回调；底层 Agent 的订阅会等待，保证发送顺序与错误传播。
       const unsubscribeAgent = session.agent.subscribe(async (event) => {
-        if (event.type === "message_end" && event.message.role === "assistant") {
+        if (event.type === "message_end" && event.message.role === "system") {
+          const sections = Object.keys(event.message.sections ?? {});
+          if (sections.length > 0) logger.info("Pi 系统提示段落已更新", { event: "system.prompt.updated", sections });
+        } else if (event.type === "message_end" && event.message.role === "assistant") {
           const message = event.message;
           const text = message.content
             .filter((part) => part.type === "text")
@@ -230,15 +235,18 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         const abort = () => void session.abort();
         signal?.addEventListener("abort", abort, { once: true });
         try {
-          await injectSystemContext(session, context);
-          const text = renderPiInput(input);
-          logger.info("Pi 输入", { event: "agent.input", length: text.length });
-          await session.prompt(text, { expandPromptTemplates: false, source: "rpc" });
+          while (!signal?.aborted && pendingPrompt !== undefined) {
+            const text = renderPiInput(pendingPrompt);
+            pendingPrompt = undefined;
+            stepsSinceUserPrompt = 0;
+            logger.info("Pi 输入", { event: "agent.input", length: text.length });
+            await session.prompt(text, { expandPromptTemplates: false, source: "rpc" });
+            if (!signal?.aborted && session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
+          }
         } finally {
           signal?.removeEventListener("abort", abort);
         }
         if (signal?.aborted) outcome = "aborted";
-        else if (session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
       } finally {
         unsubscribeAgent();
         unsubscribeSession();

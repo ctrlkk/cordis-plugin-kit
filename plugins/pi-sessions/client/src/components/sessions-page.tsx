@@ -28,6 +28,12 @@ const typeLabels: Record<string, string> = {
   compact: "上下文压缩",
 };
 
+const systemSectionLabels: Record<string, string> = {
+  current_date: "当前日期",
+  sticker_library: "贴纸库",
+  long_term_memory: "长期记忆",
+};
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -52,6 +58,7 @@ interface ContentBlock {
 interface PiMessage {
   role?: string;
   content?: string | ContentBlock[];
+  sections?: Record<string, string | null>;
   model?: string;
   provider?: string;
   usage?: Record<string, number>;
@@ -69,6 +76,7 @@ function usageText(usage: Record<string, number> | undefined): string {
   if (!usage) return "";
   const parts: string[] = [];
   if (usage.input) parts.push(`输入 ${usage.input}`);
+  if (typeof usage.cacheRead === "number") parts.push(`缓存命中 ${usage.cacheRead}`);
   if (usage.output) parts.push(`输出 ${usage.output}`);
   if (usage.totalTokens) parts.push(`共 ${usage.totalTokens}`);
   return parts.join(" · ");
@@ -316,6 +324,7 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
       : [];
   const usage = usageText(message.usage);
   const model = [message.provider, message.model].filter(Boolean).join("/");
+  const sections = role === "system" ? Object.entries(message.sections ?? {}) : [];
   return (
     <div className="entry-row" data-role={role}>
       <div className="entry-top">
@@ -329,6 +338,18 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
       {blocks.map((block, index) => (
         <ContentBlockView key={index} block={block} />
       ))}
+      {sections.map(([name, section]) =>
+        section === null ? (
+          <p key={name} className="entry-text">
+            已移除：{systemSectionLabels[name] ?? name}
+          </p>
+        ) : (
+          <details key={name} className="entry-details">
+            <summary>{systemSectionLabels[name] ?? name}</summary>
+            <pre>{section}</pre>
+          </details>
+        ),
+      )}
     </div>
   );
 }
