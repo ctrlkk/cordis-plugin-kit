@@ -3,7 +3,7 @@ import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import type { Agent, MessageDispatch, Workspace } from "message-contract";
-import { createWorkspace } from "message-kit";
+import { createAgentContext, createWorkspace } from "message-kit";
 import { z } from "zod";
 import type { DispatchSettings, DispatchStatus } from "../../shared/status.ts";
 import { createQueueLoop } from "./queue-loop.ts";
@@ -89,6 +89,7 @@ export default {
     });
 
     ctx.provide("workspace", workspace);
+    ctx.provide("agentContext", createAgentContext());
     ctx.provide("messageDispatch", dispatch);
     ctx.effect(() => () => {
       stopped = true;

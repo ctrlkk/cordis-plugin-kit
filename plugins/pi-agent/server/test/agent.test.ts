@@ -1,5 +1,7 @@
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { expect, test, vi } from "vitest";
 import type { AgentInput, AgentRunInput, Workspace } from "message-contract";
+import { createAgentContext } from "message-kit";
 
 const mocks = vi.hoisted(() => ({
   createAgentSession: vi.fn(),
@@ -215,6 +217,39 @@ test("没有渠道发文件能力时不提供 send_file 工具", async () => {
   const tools = mocks.createAgentSession.mock.calls.at(-1)?.[0] as { tools: string[] };
   expect(tools.tools).toContain("view_image");
   expect(tools.tools).not.toContain("send_file");
+});
+
+test("每次运行读取最新的上下文提供者，重名提供者同样并入", async () => {
+  const agentContext = createAgentContext();
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const agent = createPiAgent({
+    getSettings: () => settings,
+    role: async () => "角色",
+    workspace: createWorkspace(),
+    agentContext,
+    piDir: "/data/pi",
+    logger: logger as never,
+  });
+
+  async function loadContext() {
+    mocks.createAgentSession.mockResolvedValue({ session: createSession() });
+    await agent.run(createRunInput());
+    const { extensionFactories } = mocks.resourceLoader.mock.lastCall![0] as { extensionFactories: ExtensionFactory[] };
+    const on = vi.fn();
+    await extensionFactories[0]!({ on } as never);
+    return on;
+  }
+
+  expect(await loadContext()).toHaveBeenCalledTimes(3);
+
+  const unregister = agentContext.register({ name: "external" });
+  const unregisterMemory = agentContext.register({ name: "memory" });
+  expect(await loadContext()).toHaveBeenCalledTimes(5);
+  expect(logger.warn).not.toHaveBeenCalled();
+
+  unregisterMemory();
+  unregister();
+  expect(await loadContext()).toHaveBeenCalledTimes(3);
 });
 
 test("调度器中止时停止本轮，不把中止当作失败", async () => {

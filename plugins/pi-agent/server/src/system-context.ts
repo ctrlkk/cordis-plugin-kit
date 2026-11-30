@@ -1,63 +1,79 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { dayjs } from "message-kit";
+import type { AgentContextProvider } from "message-contract";
 
 interface SystemContextOptions {
-  /** 工作区根目录，使用正斜杠。 */
-  workspaceRoot: string;
-  stickersContext(): Promise<{ content: string }>;
+  providers(): AgentContextProvider[];
   logger: Logger;
 }
 
-const memoryMessageType = "long_term_memory";
+// Pi 在渲染时才生成内置段落，不能只检查传入的 sections。
+const piSectionKeys = new Set(["preamble", "tools", "rules", "docs", "addendum", "project_context", "skills", "cwd"]);
+const sectionKeyPattern = /^[a-z][a-z0-9_-]*$/;
 
-async function readMemory(options: SystemContextOptions): Promise<string> {
-  const memoryPath = `${options.workspaceRoot}/memory/MEMORY.md`;
-  return readFile(memoryPath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") {
-      try {
-        await mkdir(dirname(memoryPath), { recursive: true });
-        await writeFile(memoryPath, "", { encoding: "utf8", flag: "a" });
-        return await readFile(memoryPath, "utf8");
-      } catch (error) {
-        options.logger.error("创建 MEMORY.md 失败", { event: "memory.create.failed", reason: String(error) });
-        return "";
-      }
-    }
-    options.logger.error("读取 MEMORY.md 失败", { event: "memory.read.failed", reason: String(error) });
-    return "";
-  });
-}
-
-/** 日期和贴纸由 Pi 更新系统段落，记忆通过自定义消息作为用户级上下文发送。 */
+/** 将上下文贡献交给 Pi 追加为系统段落补丁或尾部快照，保持已有请求前缀。 */
 export function createSystemContextExtension(options: SystemContextOptions): ExtensionFactory {
   return (pi) => {
-    pi.on("before_agent_start", async ({ systemPromptOptions }, ctx) => {
-      const [stickers, memory] = await Promise.all([options.stickersContext(), readMemory(options)]);
-      Object.assign(systemPromptOptions.sections, {
-        current_date: `当前时间：${dayjs().format("YYYY年M月D日 dddd")}`,
-        sticker_library: stickers.content,
-      });
+    const providers = options.providers().toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    // Pi 为每个 handler 创建独立事件对象，但同一轮共用 systemPromptOptions。
+    const contributions = new WeakMap<object, { sectionKeys: Set<string>; snapshotTypes: Set<string> }>();
+    const { logger } = options;
+    for (const provider of providers) {
+      pi.on("before_agent_start", async ({ systemPromptOptions }, ctx) => {
+        try {
+          let claimed = contributions.get(systemPromptOptions);
+          if (!claimed) {
+            claimed = { sectionKeys: new Set(), snapshotTypes: new Set() };
+            contributions.set(systemPromptOptions, claimed);
+          }
+          const sections = await provider.sections?.();
+          for (const [key, content] of Object.entries(sections ?? {})) {
+            if (claimed.sectionKeys.has(key) || key in systemPromptOptions.sections) {
+              logger.warn("上下文段落键冲突，已跳过", {
+                event: "agent_context.section.conflict",
+                provider: provider.name,
+                key,
+              });
+              continue;
+            }
+            if (piSectionKeys.has(key) || !sectionKeyPattern.test(key)) {
+              logger.warn("上下文段落键无效或由 Pi 保留，已跳过", {
+                event: "agent_context.section.invalid",
+                provider: provider.name,
+                key,
+              });
+              continue;
+            }
+            claimed.sectionKeys.add(key);
+            systemPromptOptions.sections[key] = content;
+          }
 
-      const content = [
-        "<long_term_memory>",
-        "",
-        "长期记忆快照，仅供参考；如有多份，以最新一份为准。",
-        "File: memory/MEMORY.md",
-        "",
-        "\`\`\`md",
-        memory,
-        "\`\`\`",
-        "</long_term_memory>",
-      ].join("\n");
-      // 比较当前上下文，而不是整份记录；压缩移除旧快照后需要重新提供。
-      const previous = ctx.sessionManager
-        .buildSessionProjection()
-        .messages.findLast((message) => message.role === "custom" && message.customType === memoryMessageType);
-      if (previous?.role === "custom" && previous.content === content) return;
-      return { message: { customType: memoryMessageType, content, display: false } };
-    });
+          const snapshot = await provider.snapshot?.();
+          if (!snapshot) return;
+          const { type, content } = snapshot;
+          if (claimed.snapshotTypes.has(type)) {
+            logger.warn("上下文快照类型冲突，已跳过", {
+              event: "agent_context.snapshot.conflict",
+              provider: provider.name,
+              type,
+            });
+            return;
+          }
+          claimed.snapshotTypes.add(type);
+          // 比较当前上下文，而不是整份记录；压缩移除旧快照后需要重新提供。
+          const previous = ctx.sessionManager
+            .buildSessionProjection()
+            .messages.findLast((message) => message.role === "custom" && message.customType === type);
+          if (previous?.role === "custom" && previous.content === content) return;
+          return { message: { customType: type, content, display: false } };
+        } catch (error) {
+          logger.error("生成 Agent 上下文失败", {
+            event: "agent_context.provider.failed",
+            provider: provider.name,
+            reason: String(error),
+          });
+        }
+      });
+    }
   };
 }

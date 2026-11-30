@@ -8,8 +8,11 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { Agent, AgentRunInput, Workspace } from "message-contract";
+import type { Agent, AgentContext, AgentRunInput, Workspace } from "message-contract";
 import { composeReply, createStickerStore, type ReplySettings } from "message-kit";
+import { createDateProvider } from "./context/date.ts";
+import { createMemoryProvider } from "./context/memory.ts";
+import { createStickerProvider } from "./context/sticker.ts";
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { createSessionStore } from "./pi-session.ts";
@@ -40,6 +43,7 @@ export interface PiAgentOptions {
   /** 读取角色提示词；文件不存在时使用默认占位。 */
   role(): Promise<string>;
   workspace: Workspace;
+  agentContext?: AgentContext;
   /** Pi 的凭据、模型配置与会话记录所在目录。 */
   piDir: string;
   logger: Logger;
@@ -59,17 +63,7 @@ function buildCapabilitiesPrompt(workspaceRoot: string) {
 - 你可以使用 Markdown 图像语法发送图像和视频：![alt](url)。视频需使用带视频扩展名的路径或 URL；视频消息的支持情况取决于渠道。
 - 当发送或引用本地图像或视频时，在 Markdown 图像标签中使用绝对文件系统路径或相对于工作区的路径（例如，![alt](cache/image.png)）；纯文本路径无法渲染媒体。
 - 如果用户询问图像，或要求您创建图像，通常最好在回复中向他们展示图像。
-</capabilities>
-
-<workspace_instructions>
-当前工作区：${workspaceRoot}
-memory/
-在工作区的 memory/ 子目录中维护一个 Obsidian 风格的知识库。它同时承担知识、叙事素材与长期记忆的职责；将它视为可渐进披露、可持续重构的结构化笔记本，而不是聊天记录或日志的倾倒处。
-memory/MEMORY.md 是跨会话常驻记忆，也是对整个知识与记忆库的高密度概览，优先保存稳定的全局事实、长期目标、重要约定、关键关系、当前有效结论，以及会持续影响未来行为的信息。
-
-stickers/
-这是你的个人贴纸库。
-</workspace_instructions>`;
+</capabilities>`;
 }
 
 /** Pi 管理工具循环及原始会话；本插件只转换实际发送给用户的展示内容。 */
@@ -77,6 +71,16 @@ export function createPiAgent(options: PiAgentOptions): Agent {
   const { logger, workspace } = options;
   const sessions = createSessionStore(join(options.piDir, "sessions"), workspace.root);
   const stickers = createStickerStore(workspace.stickersDir);
+  const builtInProviders = [
+    createDateProvider(),
+    createMemoryProvider({ workspaceRoot: workspace.root, logger }),
+    createStickerProvider(stickers),
+  ];
+  const systemContextExtension = createSystemContextExtension({
+    // 名字只是标识与排序键；真正的冲突面是段落键和快照类型，由 system-context 统一裁决。
+    providers: () => [...builtInProviders, ...(options.agentContext?.providers() ?? [])],
+    logger,
+  });
 
   async function run({ sessionId, input, onReply, sendFile, nextPrompt, signal }: AgentRunInput) {
     const startedAt = Date.now();
@@ -104,13 +108,7 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         settingsManager,
         noExtensions: true,
         additionalExtensionPaths: await getWorkspaceExtensionPaths(workspace.root),
-        extensionFactories: [
-          createSystemContextExtension({
-            workspaceRoot: workspace.root,
-            stickersContext: () => stickers.context(),
-            logger,
-          }),
-        ],
+        extensionFactories: [systemContextExtension],
         noSkills: false,
         noPromptTemplates: true,
         noThemes: true,

@@ -12,6 +12,9 @@ export type {
   VideoPart,
 } from "./parts.ts";
 export type {
+  AgentContext,
+  AgentContextProvider,
+  AgentContextSnapshot,
   Bot,
   CacheDownloadOptions,
   CacheDownloadResult,

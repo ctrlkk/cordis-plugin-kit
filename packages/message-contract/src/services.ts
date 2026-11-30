@@ -48,9 +48,35 @@ export interface MessageDispatch {
   readonly agentName: string | null;
 }
 
+/** 快照型上下文：追加到消息尾部，同 type 内容不变则不重发，以最新一份为准。 */
+export interface AgentContextSnapshot {
+  /** 全局唯一的消息类型标识，如 "long_term_memory"。 */
+  type: string;
+  content: string;
+}
+
+/** 插件向 Agent 声明的上下文贡献；宿主负责选择合规注入通道并保证缓存纪律。 */
+export interface AgentContextProvider {
+  /** 唯一名，同时是稳定排序键。 */
+  readonly name: string;
+  /** 每轮刷新的系统段落；宿主 diff 后以中途系统消息补丁注入。 */
+  sections?(): Promise<Record<string, string>>;
+  /** 每轮读取的快照；返回 undefined 表示本轮无贡献。 */
+  snapshot?(): Promise<AgentContextSnapshot | undefined>;
+}
+
+/** Agent 上下文贡献注册表；由核心调度插件提供，Agent 插件消费。 */
+export interface AgentContext {
+  /** 注册 provider；name 重复时抛错。返回的函数用于注销。 */
+  register(provider: AgentContextProvider): () => void;
+  /** 当前已注册 provider 的快照。 */
+  providers(): AgentContextProvider[];
+}
+
 declare module "@deepseek-ai/cordis" {
   interface Context {
     workspace: Workspace;
     messageDispatch: MessageDispatch;
+    agentContext: AgentContext;
   }
 }

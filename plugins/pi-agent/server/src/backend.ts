@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
-import type { MessageDispatch, Workspace } from "message-contract";
+import type { AgentContext, MessageDispatch, Workspace } from "message-contract";
 import { z } from "zod";
 import type { ModelCheck, PiAgentSettings, PiAgentStatus, RunOutcome } from "../../shared/status.ts";
 import { createPiAgent, readRoleFile } from "./agent.ts";
@@ -35,6 +35,7 @@ export default {
     let unregister: (() => void) | undefined;
     let getDispatch: (() => MessageDispatch | undefined) | undefined;
     let workspace: Workspace | undefined;
+    let agentContext: AgentContext | undefined;
     let checkToken = 0;
 
     /** 校验模型配置与凭据；OAuth 凭据临近过期时会在此刷新，但不发起模型请求。 */
@@ -82,6 +83,7 @@ export default {
         getSettings: settings.get,
         role: () => readRoleFile(files.role),
         workspace: current,
+        agentContext,
         piDir,
         logger,
         onRun: ({ outcome, durationMs }) => {
@@ -93,16 +95,18 @@ export default {
     }
 
     // 不强依赖调度器：未接入时只提供配置与模型检查，等调度器启用后再注册。
-    ctx.inject(["messageDispatch", "workspace"], (scope) => {
+    ctx.inject(["messageDispatch", "workspace", "agentContext"], (scope) => {
       const dispatch = scope.messageDispatch;
       getDispatch = () => dispatch;
       workspace = scope.workspace;
+      agentContext = scope.agentContext;
       applyRegistration();
       scope.effect(() => () => {
         unregister?.();
         unregister = undefined;
         getDispatch = undefined;
         workspace = undefined;
+        agentContext = undefined;
       });
     });
 

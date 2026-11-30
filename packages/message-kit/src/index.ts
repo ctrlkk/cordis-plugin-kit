@@ -1,3 +1,4 @@
+export { createAgentContext } from "./agent-context.ts";
 export { composeReply, type ReplySettings } from "./compose-reply.ts";
 export { type CommandContext, handleCommand } from "./command.ts";
 export { parseMarkdown } from "./markdown.ts";
