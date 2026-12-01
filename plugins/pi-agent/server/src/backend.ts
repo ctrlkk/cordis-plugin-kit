@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
-import type { AgentCapabilities, MessageDispatch, Workspace } from "message-contract";
+import type { AgentCapabilities, AgentTools, MessageDispatch, Workspace } from "message-contract";
 import { z } from "zod";
 import type { ModelCheck, PiAgentSettings, PiAgentStatus, RunOutcome } from "../../shared/status.ts";
 import { createPiAgent, readRoleFile } from "./agent.ts";
@@ -37,6 +37,7 @@ export default {
     let getDispatch: (() => MessageDispatch | undefined) | undefined;
     let workspace: Workspace | undefined;
     let agentCapabilities: AgentCapabilities | undefined;
+    let agentTools: AgentTools | undefined;
     let checkToken = 0;
 
     /** 校验模型配置与凭据；OAuth 凭据临近过期时会在此刷新，但不发起模型请求。 */
@@ -91,6 +92,7 @@ export default {
           role: () => readRoleFile(files.role),
           workspace: current,
           agentCapabilities: capabilities,
+          agentTools,
           piDir,
           logger,
           onRun: ({ outcome, durationMs }) => {
@@ -113,11 +115,12 @@ export default {
     }
 
     // 不强依赖调度器：未接入时只提供配置与模型检查，等调度器启用后再注册。
-    ctx.inject(["messageDispatch", "workspace", "agentCapabilities"], (scope) => {
+    ctx.inject(["messageDispatch", "workspace", "agentCapabilities", "agentTools"], (scope) => {
       const dispatch = scope.messageDispatch;
       getDispatch = () => dispatch;
       workspace = scope.workspace;
       agentCapabilities = scope.agentCapabilities;
+      agentTools = scope.agentTools;
       applyRegistration();
       scope.effect(() => () => {
         unregister?.();
@@ -125,6 +128,7 @@ export default {
         getDispatch = undefined;
         workspace = undefined;
         agentCapabilities = undefined;
+        agentTools = undefined;
       });
     });
 
@@ -161,6 +165,7 @@ export default {
           process.platform === "win32" ? "powershell" : "bash",
           "view_image",
           "send_file",
+          ...(agentTools?.list() ?? []).map(({ name }) => name),
         ],
         lastRun,
       };

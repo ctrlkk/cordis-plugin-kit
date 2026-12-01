@@ -85,10 +85,30 @@ export interface AgentCapabilities {
   list(): AgentCapability[];
 }
 
+/**
+ * 插件向 Agent 贡献的工具；结构上兼容 Pi 的 ToolDefinition，
+ * 由 Agent 插件在创建会话时直接交给模型运行时。
+ */
+export interface AgentTool {
+  /** 全局唯一的工具名，模型用它发起调用。 */
+  readonly name: string;
+  /** 执行一次工具调用；参数与返回值由 Agent 插件与具体工具约定。 */
+  execute(...args: unknown[]): unknown;
+}
+
+/** Agent 工具注册表；由核心调度插件提供，Agent 插件与工具类插件共同消费。 */
+export interface AgentTools {
+  /** 注册工具；name 重复时抛错。返回的函数用于注销。 */
+  register(tool: AgentTool): () => void;
+  /** 当前已注册工具的快照。 */
+  list(): AgentTool[];
+}
+
 declare module "@deepseek-ai/cordis" {
   interface Context {
     workspace: Workspace;
     messageDispatch: MessageDispatch;
     agentCapabilities: AgentCapabilities;
+    agentTools: AgentTools;
   }
 }

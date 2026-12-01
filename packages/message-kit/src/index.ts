@@ -1,4 +1,5 @@
 export { createAgentCapabilities } from "./agent-capabilities.ts";
+export { createAgentTools } from "./agent-tools.ts";
 export { composeReply, type ReplySettings } from "./compose-reply.ts";
 export { type CommandContext, handleCommand } from "./command.ts";
 export { parseMarkdown, type ReplyRule } from "./markdown.ts";

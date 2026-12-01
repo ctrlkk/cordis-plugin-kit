@@ -17,6 +17,8 @@ export type {
   AgentCapabilities,
   AgentCapability,
   AgentContextSnapshot,
+  AgentTool,
+  AgentTools,
   Bot,
   CacheDownloadOptions,
   CacheDownloadResult,

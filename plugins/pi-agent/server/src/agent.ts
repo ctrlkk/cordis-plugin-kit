@@ -8,7 +8,7 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { Agent, AgentCapabilities, AgentRunInput, Workspace } from "message-contract";
+import type { Agent, AgentCapabilities, AgentRunInput, AgentTool, AgentTools, Workspace } from "message-contract";
 import { composeReply, type ReplySettings } from "message-kit";
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
@@ -41,11 +41,11 @@ export interface PiAgentOptions {
   role(): Promise<string>;
   workspace: Workspace;
   agentCapabilities?: AgentCapabilities;
+  /** 其他插件注册的工具；每轮运行时读取，工具插件的启停在下一轮生效。 */
+  agentTools?: AgentTools;
   /** Pi 的凭据、模型配置与会话记录所在目录。 */
   piDir: string;
   logger: Logger;
-  /** 额外的自定义工具工厂，在工作区扩展之前加入；预留 give 用户后续接入自己的工具。 */
-  customTools?: ToolDefinition<any, any>[];
   /** 每次运行结束后回调，用于状态页。 */
   onRun?: (result: { outcome: RunOutcome; durationMs: number }) => void;
 }
@@ -115,9 +115,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         logger.error("加载工作区扩展失败", { event: "extension.load.failed", path: diagnostic.path });
       }
 
+      // 注册表里是结构兼容的 Pi 工具定义，在创建会话时直接交给 Pi。
       const customTools: ToolDefinition<any, any>[] = [
         viewImageTool(modelRuntime, model, workspace.root, logger),
-        ...(options.customTools ?? []),
+        ...(options.agentTools?.list() ?? []).map(asPiTool),
       ];
       if (sendFile) customTools.push(sendFileTool(sendFile, workspace.root, logger));
 
@@ -268,6 +269,12 @@ export function createPiAgent(options: PiAgentOptions): Agent {
   }
 
   return { name: "Pi Agent", run };
+}
+
+/** 注册表只要求工具有名字；Agent 插件用 Pi 的 ToolDefinition 收窄，结构不符的工具在创建会话时由 Pi 拒绝。 */
+function asPiTool(tool: AgentTool): ToolDefinition<any, any> {
+  if (typeof tool.execute !== "function") throw new Error(`Agent 工具「${tool.name}」缺少 execute`);
+  return tool as ToolDefinition<any, any>;
 }
 
 /** 角色提示词文件的读取；不存在时返回占位文本而不是失败。 */

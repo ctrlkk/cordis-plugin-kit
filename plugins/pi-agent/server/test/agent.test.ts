@@ -5,7 +5,7 @@ import type { Logger } from "@deepseek-ai/cordis";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { Hono } from "hono";
 import type { Agent, AgentInput, AgentRunInput, ReplySyntax, Workspace } from "message-contract";
-import { createAgentCapabilities } from "message-kit";
+import { createAgentCapabilities, createAgentTools } from "message-kit";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -324,6 +324,7 @@ test("启用、禁用与卸载 Pi Agent 时同步注册和释放内置能力", a
   onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
   const agentCapabilities = createAgentCapabilities();
   agentCapabilities.register({ name: "external" });
+  const agentTools = createAgentTools();
   const workspace = createWorkspace();
   let registered: Agent | undefined;
   const messageDispatch = {
@@ -343,6 +344,7 @@ test("启用、禁用与卸载 Pi Agent 时同步注册和释放内置能力", a
   let detach!: () => void;
   const scope = {
     agentCapabilities,
+    agentTools,
     workspace,
     messageDispatch,
     effect: (setup: () => () => void) => {
@@ -372,6 +374,12 @@ test("启用、禁用与卸载 Pi Agent 时同步注册和释放内置能力", a
 
   expect((await updateEnabled(true)).status).toBe(200);
   expect(registered?.name).toBe("Pi Agent");
+  // 工具在每轮运行时从注册表读取：插件启停在下一轮生效，不需要重新注册 Agent。
+  const unregisterTool = agentTools.register({ name: "web_search", execute: () => {} });
+  expect(registered?.name).toBe("Pi Agent");
+  expect(await (await api.request("/")).json()).toMatchObject({ tools: expect.arrayContaining(["web_search"]) });
+  unregisterTool();
+  expect(await (await api.request("/")).json()).toMatchObject({ tools: expect.not.arrayContaining(["web_search"]) });
   expect((await updateEnabled(false)).status).toBe(200);
   expect(registered).toBeUndefined();
   expect(agentCapabilities.list()).toEqual([{ name: "external" }]);
@@ -381,6 +389,39 @@ test("启用、禁用与卸载 Pi Agent 时同步注册和释放内置能力", a
   detach();
   expect(registered).toBeUndefined();
   expect(agentCapabilities.list()).toEqual([{ name: "external" }]);
+});
+
+test("其他插件注册的工具在每轮创建会话时交给 Pi，停用后下一轮即消失", async () => {
+  const agentTools = createAgentTools();
+  const webSearch = { name: "web_search", execute: vi.fn() };
+  const unregister = agentTools.register(webSearch);
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+  const agent = createPiAgent({
+    getSettings: () => settings,
+    role: async () => "角色",
+    workspace: createWorkspace(),
+    agentTools,
+    piDir: "/data/pi",
+    logger,
+  });
+
+  mocks.createAgentSession.mockResolvedValue({ session: createSession() } as never);
+  await agent.run(createRunInput());
+  expect(mocks.createAgentSession).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      tools: expect.arrayContaining(["web_search"]),
+      customTools: expect.arrayContaining([expect.objectContaining({ name: "view_image" }), webSearch]),
+    }),
+  );
+
+  unregister();
+  await agent.run(createRunInput());
+  expect(mocks.createAgentSession).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      tools: expect.not.arrayContaining(["web_search"]),
+      customTools: expect.not.arrayContaining([webSearch]),
+    }),
+  );
 });
 
 test("调度器中止时停止本轮，不把中止当作失败", async () => {
