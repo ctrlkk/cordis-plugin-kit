@@ -87,14 +87,18 @@ export class ClientRuntime {
   }
 
   private wanted(info: PluginInfo) {
-    return this.desired.some(
-      (item) =>
-        item.id === info.id &&
-        item.revision === info.revision &&
-        item.clientRevision === info.clientRevision &&
-        item.clientRevision !== "" &&
-        item.enabled &&
-        item.state === "ACTIVE",
+    return (
+      // 纯后端插件没有前端模块，浏览器运行时不参与其生命周期。
+      info.hasFrontend !== false &&
+      this.desired.some(
+        (item) =>
+          item.id === info.id &&
+          item.revision === info.revision &&
+          item.clientRevision === info.clientRevision &&
+          item.clientRevision !== "" &&
+          item.enabled &&
+          item.state === "ACTIVE",
+      )
     );
   }
 

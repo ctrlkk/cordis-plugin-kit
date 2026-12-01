@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { pluginBackendSourceEntry } from "cordis-plugin-sdk/artifacts";
+import { pluginBackendSourceEntry, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { type BuildOptions, type BuildResult, build, formatMessages } from "esbuild";
 
 export interface PluginSource {
@@ -9,6 +9,9 @@ export interface PluginSource {
   directory: string;
   clientDirectory: string;
   serverDirectory: string;
+  /** 两侧均可选，但至少存在一侧；构建与清单发布按侧别裁剪。 */
+  hasBackend: boolean;
+  hasFrontend: boolean;
   manifest: string;
 }
 
@@ -45,11 +48,28 @@ export async function readPluginSource(pluginsDir: string, id: string): Promise<
   if (!parsed || typeof parsed !== "object" || !("id" in parsed) || parsed.id !== id) {
     throw new Error(`${id} 的目录名必须与插件 id 相同`);
   }
+  const [hasBackend, hasFrontend] = await Promise.all([
+    access(join(directory, "server", pluginBackendSourceEntry)).then(
+      () => true,
+      () => false,
+    ),
+    access(join(directory, "client", pluginFrontendSourceEntry)).then(
+      () => true,
+      () => false,
+    ),
+  ]);
+  if (!hasBackend && !hasFrontend) {
+    throw new Error(
+      `插件 ${id} 必须至少提供 server/${pluginBackendSourceEntry} 或 client/${pluginFrontendSourceEntry} 之一`,
+    );
+  }
   return {
     id,
     directory,
     clientDirectory: join(directory, "client"),
     serverDirectory: join(directory, "server"),
+    hasBackend,
+    hasFrontend,
     manifest,
   };
 }

@@ -8,6 +8,9 @@ export interface PluginManifest {
 export interface PluginInfo extends PluginManifest {
   enabled: boolean;
   state: string;
+  /** 插件提供的能力侧；至少存在一侧。纯前端插件没有后端 Fiber，启用后即为 ACTIVE。 */
+  hasBackend: boolean;
+  hasFrontend: boolean;
   /** 后端 Fiber 的装载版本，与前端源码更新分开。 */
   revision: string;
   clientRevision: string;

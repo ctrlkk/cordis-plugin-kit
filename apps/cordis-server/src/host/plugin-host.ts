@@ -11,6 +11,7 @@ import {
   type ClientArtifact,
   clientArtifactFile,
   pluginBackendSourceEntry,
+  pluginFrontendSourceEntry,
   shellArtifactFile,
 } from "cordis-plugin-sdk/artifacts";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
@@ -35,6 +36,8 @@ const shellArtifactSchema = z.object({ revision: z.string().min(1) });
 interface PluginRecord {
   manifest: PluginManifest;
   directory: string;
+  hasBackend: boolean;
+  hasFrontend: boolean;
   enabled: boolean;
   revision: string;
   clientRevision: string;
@@ -63,6 +66,8 @@ export async function createPluginHost(options: HostOptions) {
   let shellRevision: string | undefined;
   let shellArtifactContent: string | undefined;
   const backendEntry = options.source ? join("server", pluginBackendSourceEntry) : "backend.js";
+  // 前端侧的发现依据：源码模式看入口文件，产物模式看已发布的版本指针。
+  const frontendEntry = options.source ? join("client", pluginFrontendSourceEntry) : clientArtifactFile;
 
   function snapshot(): HostSnapshot {
     return { plugins: [...records.values()].map(info), events, shellRevision };
@@ -100,12 +105,22 @@ export async function createPluginHost(options: HostOptions) {
   function info(record: PluginRecord): PluginInfo {
     const states = ["PENDING", "LOADING", "ACTIVE", "FAILED", "DISPOSED", "UNLOADING"];
     const base = `/plugins/${record.manifest.id}/${record.clientRevision}/`;
+    const state = record.error
+      ? "FAILED"
+      : !record.enabled
+        ? "DISABLED"
+        : record.fiber
+          ? (states[record.fiber.state] ?? "LOADING")
+          : // 纯前端插件没有后端 Fiber，启用即视为运行。
+            "ACTIVE";
     return {
       ...record.manifest,
       enabled: record.enabled,
+      hasBackend: record.hasBackend,
+      hasFrontend: record.hasFrontend,
       revision: record.revision,
       clientRevision: record.clientRevision,
-      state: record.error ? "FAILED" : record.fiber ? states[record.fiber.state]! : "DISABLED",
+      state,
       ...(options.source
         ? { frontendUrl: options.source.frontendUrl(record.manifest.id) }
         : { frontendUrl: `${base}frontend.js`, frontendCssUrl: `${base}frontend.css` }),
@@ -117,6 +132,8 @@ export async function createPluginHost(options: HostOptions) {
   const stopStatus = root.on("internal/status", () => publish());
 
   async function updateClient(record: PluginRecord, onlyChanged = false) {
+    // 纯后端插件没有前端产物，静默跳过而不是报构建失败。
+    if (!record.hasFrontend) return;
     let content: string | undefined;
     let result: ClientArtifact;
     try {
@@ -190,12 +207,15 @@ export async function createPluginHost(options: HostOptions) {
       if (!options.source) await updateClient(record);
       const dataDir = join(options.dataDir, id);
       await mkdir(dataDir, { recursive: true });
-      const backend = await loadBackend(record);
-      record.fiber = root.plugin({
-        name: id,
-        inject: backend.inject,
-        apply: (ctx) => backend.apply(ctx, { id, dataDir }),
-      });
+      // 后端是可选侧：纯前端插件跳过后端装载，仍由前端运行时接管页面。
+      if (record.hasBackend) {
+        const backend = await loadBackend(record);
+        record.fiber = root.plugin({
+          name: id,
+          inject: backend.inject,
+          apply: (ctx) => backend.apply(ctx, { id, dataDir }),
+        });
+      }
       publish();
       await record.fiber;
       log(`已启用「${record.manifest.name}」`, { pluginId: id });
@@ -219,7 +239,10 @@ export async function createPluginHost(options: HostOptions) {
   }
 
   async function rescan() {
-    const discovered = new Map<string, { manifest: PluginManifest; directory: string }>();
+    const discovered = new Map<
+      string,
+      { manifest: PluginManifest; directory: string; hasBackend: boolean; hasFrontend: boolean }
+    >();
     for (const entry of await readdir(options.pluginsDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const directory = join(options.pluginsDir, entry.name);
@@ -234,8 +257,23 @@ export async function createPluginHost(options: HostOptions) {
       try {
         const manifest = manifestSchema.parse(JSON.parse(manifestContent));
         if (manifest.id !== entry.name) throw new Error(`${entry.name} 的目录名必须与插件 id 相同`);
-        await access(join(directory, backendEntry));
-        discovered.set(manifest.id, { manifest, directory });
+        // 两侧均可选，但至少要有一侧：只注册后端或只注册前端的插件都合法。
+        const [hasBackend, hasFrontend] = await Promise.all([
+          access(join(directory, backendEntry)).then(
+            () => true,
+            () => false,
+          ),
+          access(join(directory, frontendEntry)).then(
+            () => true,
+            () => false,
+          ),
+        ]);
+        if (!hasBackend && !hasFrontend) {
+          throw new Error(
+            `插件目录里既没有后端入口 ${backendEntry}，也没有前端入口 ${frontendEntry}；两侧都缺失的插件无法启用`,
+          );
+        }
+        discovered.set(manifest.id, { manifest, directory, hasBackend, hasFrontend });
       } catch (error) {
         if (!options.source) throw error;
         // 开发时可能扫到正在编辑的清单或尚未写完的目录。
@@ -258,6 +296,9 @@ export async function createPluginHost(options: HostOptions) {
       const existing = records.get(id);
       if (existing) {
         existing.manifest = found.manifest;
+        // 侧别可能随编辑变化（如补上前端目录），保持记录与磁盘一致。
+        existing.hasBackend = found.hasBackend;
+        existing.hasFrontend = found.hasFrontend;
         continue;
       }
       const record: PluginRecord = {

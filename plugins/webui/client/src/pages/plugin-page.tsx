@@ -89,6 +89,17 @@ export function PluginPage({
             <h2>等待前端服务依赖</h2>
             <p className="muted">依赖满足后，Cordis 会自动激活插件，无需重新加载。</p>
           </div>
+        ) : !selected.hasFrontend ? (
+          <div className="empty-state">
+            <span className="empty-symbol">
+              <Glyph kind="plugin" />
+            </span>
+            <h2>此插件仅在宿主后端运行</h2>
+            <p className="muted">
+              它没有前端页面，API 已挂载到 /api/plugins/{selected.id}
+              ，供其他插件或外部服务调用。
+            </p>
+          </div>
         ) : (
           <div className="empty-state" aria-live="polite">
             <span className="spinner" />
