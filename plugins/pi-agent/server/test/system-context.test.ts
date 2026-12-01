@@ -10,16 +10,16 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type { AgentContextProvider } from "message-contract";
+import type { AgentCapability } from "message-contract";
 import { createStickerStore } from "message-kit";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { createDateProvider } from "../src/context/date.ts";
-import { createMemoryProvider } from "../src/context/memory.ts";
-import { createStickerProvider } from "../src/context/sticker.ts";
+import { createDateCapability } from "../src/capabilities/date.ts";
+import { createMemoryCapability } from "../src/capabilities/memory.ts";
+import { createStickerCapability } from "../src/capabilities/sticker.ts";
 import { createSystemContextExtension } from "../src/system-context.ts";
 
 async function createContextSession(options: {
-  providers(workspaceRoot: string, logger: Logger): AgentContextProvider[];
+  capabilities(workspaceRoot: string, logger: Logger): AgentCapability[];
   legacy?: boolean;
   responses?: ReturnType<typeof fauxAssistantMessage>[];
 }) {
@@ -49,7 +49,7 @@ async function createContextSession(options: {
     noExtensions: true,
     extensionFactories: [
       createSystemContextExtension({
-        providers: () => options.providers(workspaceRoot, logger as never),
+        capabilities: () => options.capabilities(workspaceRoot, logger as never),
         logger: logger as never,
       }),
     ],
@@ -101,10 +101,10 @@ test.each([false, true])("Pi 仅在记忆变化时追加用户级快照（旧会
   });
   const { workspaceRoot, session, onError, requests, systemMessages, snapshots } = await createContextSession({
     legacy,
-    providers: (workspaceRoot, logger) => [
-      createDateProvider(),
-      createMemoryProvider({ workspaceRoot, logger }),
-      createStickerProvider(createStickerStore(join(workspaceRoot, "stickers"))),
+    capabilities: (workspaceRoot, logger) => [
+      createDateCapability(),
+      createMemoryCapability({ workspaceRoot, logger }),
+      createStickerCapability(createStickerStore(join(workspaceRoot, "stickers"))),
     ],
     responses: [
       fauxAssistantMessage(fauxToolCall("read", { path: "memory/MEMORY.md" }), { stopReason: "toolUse" }),
@@ -172,9 +172,9 @@ test.each([false, true])("Pi 仅在记忆变化时追加用户级快照（旧会
   expect(onError).not.toHaveBeenCalled();
 });
 
-test("多个提供者在同一轮追加各自的快照，内容不变时不重发", async () => {
+test("多个能力在同一轮追加各自的快照，内容不变时不重发", async () => {
   const { session, snapshots, requests, onError } = await createContextSession({
-    providers: () => [
+    capabilities: () => [
       { name: "z", snapshot: async () => ({ type: "first_type", content: "来自 z" }) },
       { name: "a", snapshot: async () => ({ type: "second_type", content: "来自 a" }) },
     ],
@@ -200,9 +200,9 @@ test("多个提供者在同一轮追加各自的快照，内容不变时不重�
   expect(onError).not.toHaveBeenCalled();
 });
 
-test.each(["sections", "snapshot"])("提供者的 %s 失败时，其他提供者仍正常注入", async (method) => {
+test.each(["sections", "snapshot"])("能力的 %s 失败时，其他能力仍正常注入", async (method) => {
   const { session, snapshots, systemMessages, requests, logger, onError } = await createContextSession({
-    providers: () => [
+    capabilities: () => [
       {
         name: "a",
         [method]: async () => {
@@ -230,10 +230,10 @@ test.each(["sections", "snapshot"])("提供者的 %s 失败时，其他提供者
   expect(onError).not.toHaveBeenCalled();
 });
 
-test("段落键和快照类型冲突时，字典序靠前的提供者在每轮优先", async () => {
+test("段落键和快照类型冲突时，字典序靠前的能力在每轮优先", async () => {
   let content = "来自 a";
   const { session, snapshots, systemMessages, logger, onError } = await createContextSession({
-    providers: () => [
+    capabilities: () => [
       {
         name: "z",
         sections: async () => ({ shared: "来自 z" }),
@@ -269,9 +269,9 @@ test("段落键和快照类型冲突时，字典序靠前的提供者在每轮�
   expect(onError).not.toHaveBeenCalled();
 });
 
-test("提供者不能改写 Pi 内置段落，无效段落键不会阻断本轮", async () => {
+test("能力不能改写 Pi 内置段落，无效段落键不会阻断本轮", async () => {
   const { workspaceRoot, session, systemMessages, logger, requests, onError } = await createContextSession({
-    providers: () => [
+    capabilities: () => [
       {
         name: "a",
         sections: async () => ({ preamble: "改写", cwd: "改写", "invalid key": "改写", valid: "有效贡献" }),

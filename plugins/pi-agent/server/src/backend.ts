@@ -4,10 +4,11 @@ import { dirname, join } from "node:path";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
-import type { AgentContext, MessageDispatch, Workspace } from "message-contract";
+import type { AgentCapabilities, MessageDispatch, Workspace } from "message-contract";
 import { z } from "zod";
 import type { ModelCheck, PiAgentSettings, PiAgentStatus, RunOutcome } from "../../shared/status.ts";
 import { createPiAgent, readRoleFile } from "./agent.ts";
+import { createBuiltInCapabilities } from "./capabilities/index.ts";
 import { defaults, settingsSchema } from "./config.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { getWorkspaceExtensionPaths } from "./workspace-extensions.ts";
@@ -35,7 +36,7 @@ export default {
     let unregister: (() => void) | undefined;
     let getDispatch: (() => MessageDispatch | undefined) | undefined;
     let workspace: Workspace | undefined;
-    let agentContext: AgentContext | undefined;
+    let agentCapabilities: AgentCapabilities | undefined;
     let checkToken = 0;
 
     /** 校验模型配置与凭据；OAuth 凭据临近过期时会在此刷新，但不发起模型请求。 */
@@ -70,43 +71,60 @@ export default {
 
     /** 按启用状态注册或注销 Agent；调度器重新提供服务时会先注销再重新绑定。 */
     function applyRegistration() {
-      const dispatch = getDispatch?.();
-      const current = workspace;
       unregister?.();
       unregister = undefined;
-      if (!dispatch || !current) return;
+      const dispatch = getDispatch?.();
+      const current = workspace;
+      const capabilities = agentCapabilities;
+      if (!dispatch || !current || !capabilities) return;
       if (!settings.get().enabled) {
         logger.info("Pi Agent 未启用，不接入消息调度", { event: "agent.disabled" });
         return;
       }
-      const agent = createPiAgent({
-        getSettings: settings.get,
-        role: () => readRoleFile(files.role),
-        workspace: current,
-        agentContext,
-        piDir,
-        logger,
-        onRun: ({ outcome, durationMs }) => {
-          lastRun = { at: new Date().toISOString(), outcome, durationMs };
-        },
-      });
-      unregister = dispatch.registerAgent(agent);
-      logger.info("Pi Agent 已接入消息调度", { event: "agent.registered", agent: agent.name });
+      const release: (() => void)[] = [];
+      try {
+        for (const capability of createBuiltInCapabilities({ workspace: current, logger })) {
+          release.push(capabilities.register(capability));
+        }
+        const agent = createPiAgent({
+          getSettings: settings.get,
+          role: () => readRoleFile(files.role),
+          workspace: current,
+          agentCapabilities: capabilities,
+          piDir,
+          logger,
+          onRun: ({ outcome, durationMs }) => {
+            lastRun = { at: new Date().toISOString(), outcome, durationMs };
+          },
+        });
+        const unregisterAgent = dispatch.registerAgent(agent);
+        unregister = () => {
+          try {
+            unregisterAgent();
+          } finally {
+            for (const dispose of release) dispose();
+          }
+        };
+      } catch (error) {
+        for (const dispose of release) dispose();
+        throw error;
+      }
+      logger.info("Pi Agent 已接入消息调度", { event: "agent.registered", agent: dispatch.agentName });
     }
 
     // 不强依赖调度器：未接入时只提供配置与模型检查，等调度器启用后再注册。
-    ctx.inject(["messageDispatch", "workspace", "agentContext"], (scope) => {
+    ctx.inject(["messageDispatch", "workspace", "agentCapabilities"], (scope) => {
       const dispatch = scope.messageDispatch;
       getDispatch = () => dispatch;
       workspace = scope.workspace;
-      agentContext = scope.agentContext;
+      agentCapabilities = scope.agentCapabilities;
       applyRegistration();
       scope.effect(() => () => {
         unregister?.();
         unregister = undefined;
         getDispatch = undefined;
         workspace = undefined;
-        agentContext = undefined;
+        agentCapabilities = undefined;
       });
     });
 

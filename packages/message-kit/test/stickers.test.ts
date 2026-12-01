@@ -3,39 +3,38 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { createStickerStore, MAX_STICKERS } from "../src/stickers.ts";
-import { createWorkspace } from "../src/workspace.ts";
 
 async function createStore() {
   const directory = await mkdtemp(join(tmpdir(), "stickers-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
-  const workspace = createWorkspace(directory);
-  return { workspace, store: createStickerStore(workspace.stickersDir) };
+  const stickersDir = join(directory, "stickers");
+  return { stickersDir, store: createStickerStore(stickersDir) };
 }
 
 const png = () => new File([Uint8Array.from([1, 2, 3])], "开心.png", { type: "image/png" });
 
 test("贴纸库为空时解析不到贴纸，提示词标注暂无资源", async () => {
-  const { workspace, store } = await createStore();
-  expect(await workspace.resolveStickerPath("开心")).toBeUndefined();
+  const { store } = await createStore();
+  expect(await store.getPath("开心")).toBeUndefined();
   const context = await store.context();
   expect(context.stickers).toEqual([]);
   expect(context.content).toContain("[暂无贴纸资源]");
 });
 
 test("添加、列出、解析与移除贴纸", async () => {
-  const { workspace, store } = await createStore();
+  const { stickersDir, store } = await createStore();
   await store.add("开心", "  开心的表情  ", png());
 
   expect(await store.list()).toEqual([
     expect.objectContaining({ name: "开心", filename: "开心.png", description: "开心的表情", size: 3 }),
   ]);
-  const path = await workspace.resolveStickerPath("开心");
-  expect(path).toBe(join(workspace.stickersDir, "开心.png").replaceAll("\\", "/"));
+  const path = await store.getPath("开心");
+  expect(path).toBe(join(stickersDir, "开心.png").replaceAll("\\", "/"));
   const context = await store.context();
   expect(context.content).toContain("<name>开心</name>\n开心的表情\n</sticker>");
 
   await store.remove("开心");
-  expect(await workspace.resolveStickerPath("开心")).toBeUndefined();
+  expect(await store.getPath("开心")).toBeUndefined();
 });
 
 test("校验名称、扩展名与容量", async () => {

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { AgentContextProvider } from "message-contract";
+import type { AgentCapability } from "message-contract";
 
 interface MemoryOptions {
   workspaceRoot: string;
@@ -26,7 +26,7 @@ async function readMemory(options: MemoryOptions): Promise<string> {
   });
 }
 
-export function createMemoryProvider(options: MemoryOptions): AgentContextProvider {
+export function createMemoryCapability(options: MemoryOptions): AgentCapability {
   return {
     name: "memory",
     async sections() {

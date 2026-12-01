@@ -4,7 +4,7 @@ import { replyWithSeparateMedia } from "../src/reply-parts.ts";
 test("合并相邻文本，媒体按原顺序单独发送，@ 片段退化为原文", async () => {
   const image = { type: "image", href: "image.png", alt: "", raw: "![](image.png)" } as const;
   const file = { type: "file", raw: "报告", filePath: "C:/cache/report.pdf", fileName: "report.pdf" } as const;
-  const sticker = { type: "sticker", name: "贴纸", raw: "[贴纸]" } as const;
+  const sticker = { type: "sticker", href: "C:/stickers/贴纸.png", raw: "[贴纸]", alt: "贴纸" } as const;
   const sendPart = vi.fn(async (part: unknown) => part);
 
   const result = await replyWithSeparateMedia(

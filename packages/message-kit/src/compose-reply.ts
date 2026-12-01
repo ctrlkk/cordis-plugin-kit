@@ -1,5 +1,5 @@
 import type { MessagePart, ReplyOutput } from "message-contract";
-import { parseMarkdown } from "./markdown.ts";
+import { parseMarkdown, type ReplyRule } from "./markdown.ts";
 import { cleanMessage, splitMessage, type SplitterConfig } from "./splitter.ts";
 
 export interface ReplySettings {
@@ -9,9 +9,9 @@ export interface ReplySettings {
 }
 
 /** 把 Agent 的一段 Markdown 文本转换为按发送顺序排列的回复片段。 */
-export function composeReply(text: string, settings: ReplySettings): ReplyOutput {
+export function composeReply(text: string, settings: ReplySettings, rules: readonly ReplyRule[] = []): ReplyOutput {
   const { splitter, removeBracketedNarration } = settings;
-  const groups = parseMarkdown(text).flatMap((parts): MessagePart[][] => {
+  const groups = parseMarkdown(text, rules).flatMap((parts): MessagePart[][] => {
     const [first] = parts;
     if (parts.length === 1 && typeof first === "string") {
       return splitMessage(cleanMessage(first, removeBracketedNarration), splitter)

@@ -8,11 +8,8 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { Agent, AgentContext, AgentRunInput, Workspace } from "message-contract";
-import { composeReply, createStickerStore, type ReplySettings } from "message-kit";
-import { createDateProvider } from "./context/date.ts";
-import { createMemoryProvider } from "./context/memory.ts";
-import { createStickerProvider } from "./context/sticker.ts";
+import type { Agent, AgentCapabilities, AgentRunInput, Workspace } from "message-contract";
+import { composeReply, type ReplySettings } from "message-kit";
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { createSessionStore } from "./pi-session.ts";
@@ -43,7 +40,7 @@ export interface PiAgentOptions {
   /** 读取角色提示词；文件不存在时使用默认占位。 */
   role(): Promise<string>;
   workspace: Workspace;
-  agentContext?: AgentContext;
+  agentCapabilities?: AgentCapabilities;
   /** Pi 的凭据、模型配置与会话记录所在目录。 */
   piDir: string;
   logger: Logger;
@@ -70,15 +67,8 @@ function buildCapabilitiesPrompt(workspaceRoot: string) {
 export function createPiAgent(options: PiAgentOptions): Agent {
   const { logger, workspace } = options;
   const sessions = createSessionStore(join(options.piDir, "sessions"), workspace.root);
-  const stickers = createStickerStore(workspace.stickersDir);
-  const builtInProviders = [
-    createDateProvider(),
-    createMemoryProvider({ workspaceRoot: workspace.root, logger }),
-    createStickerProvider(stickers),
-  ];
   const systemContextExtension = createSystemContextExtension({
-    // 名字只是标识与排序键；真正的冲突面是段落键和快照类型，由 system-context 统一裁决。
-    providers: () => [...builtInProviders, ...(options.agentContext?.providers() ?? [])],
+    capabilities: () => options.agentCapabilities?.list() ?? [],
     logger,
   });
 
@@ -86,6 +76,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
     const startedAt = Date.now();
     let outcome: RunOutcome = "completed";
     try {
+      const rules = (options.agentCapabilities?.list() ?? [])
+        .flatMap(({ name, syntax }) => (syntax ? [{ name, syntax }] : []))
+        // marked 后注册的行内扩展优先尝试。
+        .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
       await mkdir(workspace.root, { recursive: true });
       const settings = options.getSettings();
       const agentDir = options.piDir;
@@ -201,7 +195,7 @@ export function createPiAgent(options: PiAgentOptions): Agent {
               maxSplitNum: settings.splitter.max_split_num,
             },
           };
-          const output = composeReply(text, replySettings);
+          const output = composeReply(text, replySettings, rules);
           if (output.groups.length > 0) await onReply(output);
         } else if (event.type === "tool_execution_start") {
           logger.info("工具调用", { event: "tool.start", toolName: event.toolName });

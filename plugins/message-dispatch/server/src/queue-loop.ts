@@ -2,6 +2,7 @@ import { relative } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
 import type {
   Agent,
+  AgentCapabilities,
   AgentInput,
   Bot,
   ChannelReplyContext,
@@ -27,6 +28,7 @@ export interface QueueLoopOptions {
   getAgent(): Agent | undefined;
   /** 媒体缓存所在的工作区，同时是 Agent 的工作目录。 */
   workspace: Workspace;
+  capabilities: AgentCapabilities;
   logger: Logger;
 }
 
@@ -343,7 +345,7 @@ interface BotHandle {
  * 4. 将回复文本通过 ctx.reply 逐段发送
  */
 export function createQueueLoop(options: QueueLoopOptions) {
-  const { logger, workspace, getAgent } = options;
+  const { logger, workspace, getAgent, capabilities } = options;
   const agentCwd = workspace.root;
   const processMediaAssets = createMediaProcessor(workspace, logger);
   const bots = new Map<string, BotHandle>();
@@ -368,7 +370,8 @@ export function createQueueLoop(options: QueueLoopOptions) {
       const signal = AbortSignal.any([controller.signal, stopController.signal]);
       active = true;
       try {
-        const onReply = (output: Parameters<typeof deliverReply>[0]) => deliverReply(output, ctx);
+        const onReply = (output: Parameters<typeof deliverReply>[0]) =>
+          deliverReply(output, ctx, { capabilities, logger });
         const sendFile = ctx.sendFile;
         const nextPrompt = async () => {
           const next = scheduler.takeArmed();

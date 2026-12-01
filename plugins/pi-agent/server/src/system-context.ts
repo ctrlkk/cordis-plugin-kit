@@ -1,9 +1,9 @@
 import type { Logger } from "@deepseek-ai/cordis";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import type { AgentContextProvider } from "message-contract";
+import type { AgentCapability } from "message-contract";
 
 interface SystemContextOptions {
-  providers(): AgentContextProvider[];
+  capabilities(): AgentCapability[];
   logger: Logger;
 }
 
@@ -11,14 +11,14 @@ interface SystemContextOptions {
 const piSectionKeys = new Set(["preamble", "tools", "rules", "docs", "addendum", "project_context", "skills", "cwd"]);
 const sectionKeyPattern = /^[a-z][a-z0-9_-]*$/;
 
-/** 将上下文贡献交给 Pi 追加为系统段落补丁或尾部快照，保持已有请求前缀。 */
+/** 将能力提供的上下文交给 Pi 追加为系统段落补丁或尾部快照，保持已有请求前缀。 */
 export function createSystemContextExtension(options: SystemContextOptions): ExtensionFactory {
   return (pi) => {
-    const providers = options.providers().toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const capabilities = options.capabilities().toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     // Pi 为每个 handler 创建独立事件对象，但同一轮共用 systemPromptOptions。
     const contributions = new WeakMap<object, { sectionKeys: Set<string>; snapshotTypes: Set<string> }>();
     const { logger } = options;
-    for (const provider of providers) {
+    for (const capability of capabilities) {
       pi.on("before_agent_start", async ({ systemPromptOptions }, ctx) => {
         try {
           let claimed = contributions.get(systemPromptOptions);
@@ -26,12 +26,12 @@ export function createSystemContextExtension(options: SystemContextOptions): Ext
             claimed = { sectionKeys: new Set(), snapshotTypes: new Set() };
             contributions.set(systemPromptOptions, claimed);
           }
-          const sections = await provider.sections?.();
+          const sections = await capability.sections?.();
           for (const [key, content] of Object.entries(sections ?? {})) {
             if (claimed.sectionKeys.has(key) || key in systemPromptOptions.sections) {
               logger.warn("上下文段落键冲突，已跳过", {
                 event: "agent_context.section.conflict",
-                provider: provider.name,
+                provider: capability.name,
                 key,
               });
               continue;
@@ -39,7 +39,7 @@ export function createSystemContextExtension(options: SystemContextOptions): Ext
             if (piSectionKeys.has(key) || !sectionKeyPattern.test(key)) {
               logger.warn("上下文段落键无效或由 Pi 保留，已跳过", {
                 event: "agent_context.section.invalid",
-                provider: provider.name,
+                provider: capability.name,
                 key,
               });
               continue;
@@ -48,13 +48,13 @@ export function createSystemContextExtension(options: SystemContextOptions): Ext
             systemPromptOptions.sections[key] = content;
           }
 
-          const snapshot = await provider.snapshot?.();
+          const snapshot = await capability.snapshot?.();
           if (!snapshot) return;
           const { type, content } = snapshot;
           if (claimed.snapshotTypes.has(type)) {
             logger.warn("上下文快照类型冲突，已跳过", {
               event: "agent_context.snapshot.conflict",
-              provider: provider.name,
+              provider: capability.name,
               type,
             });
             return;
@@ -69,7 +69,7 @@ export function createSystemContextExtension(options: SystemContextOptions): Ext
         } catch (error) {
           logger.error("生成 Agent 上下文失败", {
             event: "agent_context.provider.failed",
-            provider: provider.name,
+            provider: capability.name,
             reason: String(error),
           });
         }

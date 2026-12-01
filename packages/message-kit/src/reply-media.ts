@@ -21,7 +21,7 @@ export interface ReplyMedia {
   readDataUrl(file: File): Promise<string | undefined>;
 }
 
-async function resolveMediaPath(workspace: Workspace, part: ImagePart | VideoPart, signal?: AbortSignal) {
+async function resolveMediaPath(workspace: Workspace, part: ImagePart | VideoPart | StickerPart, signal?: AbortSignal) {
   const { href } = part;
   if (/^https?:\/\//i.test(href)) {
     return (
@@ -38,16 +38,12 @@ async function resolveMediaPath(workspace: Workspace, part: ImagePart | VideoPar
   return resolve(workspace.root, href.replaceAll("\\", "/")).replaceAll("\\", "/");
 }
 
-/** 回复媒体出口依赖工作区的缓存与贴纸库，由渠道插件从 workspace 服务构造。 */
 export function createReplyMedia(workspace: Workspace): ReplyMedia {
   return {
     async openMedia(part, signal) {
       signal?.throwIfAborted();
       try {
-        const filePath =
-          part.type === "sticker"
-            ? await workspace.resolveStickerPath(part.name)
-            : await resolveMediaPath(workspace, part, signal);
+        const filePath = await resolveMediaPath(workspace, part, signal);
         if (filePath) return { filePath, fileName: basename(filePath), file: await createFsFile(filePath) };
       } catch {
         signal?.throwIfAborted();

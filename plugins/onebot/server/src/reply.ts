@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { ChannelReplyContext, MessagePart, UnifiedInboundMessage } from "message-contract";
+import type { ChannelPart, ChannelReplyContext, UnifiedInboundMessage } from "message-contract";
 import { INLINE_MEDIA_LIMIT, type ReplyMedia } from "message-kit";
 import type {
   OneBotClient,
@@ -31,7 +31,7 @@ function exceedsSize(fileSize: number | string | undefined, limit: number): bool
 
 export async function replyOneBot(
   ctx: Pick<OneBotEventContext<OneBotMessageEvent>, "event" | "client" | "reply">,
-  parts: readonly MessagePart[],
+  parts: readonly ChannelPart[],
   replyMedia: ReplyMedia,
   logger: Logger,
   signal?: AbortSignal,
@@ -102,7 +102,7 @@ export async function replyOneBot(
       const thumb = await videoThumbnail(media.file, logger);
       segments.push({ type: "video", data: { url, thumb } } satisfies OutgoingVideoSegment);
     } else {
-      const data = part.type === "sticker" ? { url, sub_type: 1, summary: part.raw } : { url };
+      const data = part.type === "sticker" ? { url, sub_type: 1, summary: part.alt } : { url };
       segments.push({ type: "image", data });
     }
   }

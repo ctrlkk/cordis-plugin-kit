@@ -1,7 +1,7 @@
-export { createAgentContext } from "./agent-context.ts";
+export { createAgentCapabilities } from "./agent-capabilities.ts";
 export { composeReply, type ReplySettings } from "./compose-reply.ts";
 export { type CommandContext, handleCommand } from "./command.ts";
-export { parseMarkdown } from "./markdown.ts";
+export { parseMarkdown, type ReplyRule } from "./markdown.ts";
 export { createReplyMedia, INLINE_MEDIA_LIMIT, type OpenedMedia, type ReplyMedia } from "./reply-media.ts";
 export type { PlainReplyPart } from "./reply-parts.ts";
 export { replyWithSeparateMedia } from "./reply-parts.ts";
