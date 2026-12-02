@@ -141,7 +141,12 @@ export class QQBotHttpClient {
         if (bytesRead !== partSize) throw new Error("QQ Bot 发送文件时文件内容发生变化");
         const data = chunk.subarray(0, bytesRead);
 
-        const uploadResponse = await this.fetchWithTimeout(part.url, { method: "PUT", body: data }, signal);
+        const uploadResponse = await this.fetchWithTimeout(
+          part.url,
+          { method: "PUT", body: data },
+          "PUT 文件分片",
+          signal,
+        );
         if (!uploadResponse.ok) {
           throw new QQBotApiError(
             `QQ Bot 文件分片上传失败：HTTP ${uploadResponse.status}`,
@@ -215,14 +220,18 @@ export class QQBotHttpClient {
   }
 
   private async fetchAccessToken(): Promise<string> {
-    const response = await this.fetchWithTimeout(new URL("/app/getAppAccessToken", this.tokenBaseUrl).toString(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": this.userAgent,
+    const response = await this.fetchWithTimeout(
+      new URL("/app/getAppAccessToken", this.tokenBaseUrl).toString(),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": this.userAgent,
+        },
+        body: JSON.stringify({ appId: this.credentials.appId, clientSecret: this.credentials.appSecret }),
       },
-      body: JSON.stringify({ appId: this.credentials.appId, clientSecret: this.credentials.appSecret }),
-    });
+      "POST /app/getAppAccessToken",
+    );
     const body = await response.text();
     if (!response.ok) {
       throw new QQBotApiError(
@@ -261,6 +270,7 @@ export class QQBotHttpClient {
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
+      `${method} /${path.split("/").at(-1)}`,
       signal,
     );
     const responseBody = await response.text();
@@ -278,16 +288,26 @@ export class QQBotHttpClient {
     return parseJson<T>(responseBody, path);
   }
 
-  private async fetchWithTimeout(input: string | URL, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+  private async fetchWithTimeout(
+    input: string | URL,
+    init: RequestInit,
+    operation: string,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     throwIfAborted(signal);
     throwIfAborted(this.signal);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.requestTimeoutMs);
+    const timeoutError = new Error(`QQ Bot 请求超时：${operation}（${this.requestTimeoutMs}ms）`);
+    const timeout = setTimeout(() => controller.abort(timeoutError), this.requestTimeoutMs);
     const signals = [controller.signal];
     if (signal) signals.push(signal);
     if (this.signal) signals.push(this.signal);
+    const requestSignal = AbortSignal.any(signals);
     try {
-      return await this.fetcher(input, { ...init, signal: AbortSignal.any(signals) });
+      return await this.fetcher(input, { ...init, signal: requestSignal });
+    } catch (error) {
+      if (requestSignal.reason === timeoutError) throw timeoutError;
+      throw error;
     } finally {
       clearTimeout(timeout);
     }

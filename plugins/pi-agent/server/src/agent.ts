@@ -150,9 +150,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
 
       let pendingPrompt: AgentRunInput["input"] | undefined = input;
       let stepsSinceUserPrompt = 0;
+      let replyError: Error | undefined;
       const finishTurn = session.agent.finishTurn;
       session.agent.finishTurn = async (turn, turnSignal): Promise<TurnDecision | undefined> => {
-        if (signal?.aborted) return { action: "end" as const };
+        if (replyError || signal?.aborted) return { action: "end" };
         const decision = await finishTurn?.(turn, turnSignal);
         if (decision?.action === "end" || signal?.aborted || turnSignal?.aborted) return { action: "end" };
         if (turn.message.stopReason === "error" || turn.message.stopReason === "aborted") return decision ?? undefined;
@@ -169,7 +170,7 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         return decision ?? undefined;
       };
 
-      // Session 的事件订阅不会等待异步回调；底层 Agent 的订阅会等待，保证发送顺序与错误传播。
+      // Session 的事件订阅不会等待异步回调；底层 Agent 的订阅会等待，保证发送顺序。
       const unsubscribeAgent = session.agent.subscribe(async (event) => {
         if (event.type === "message_end" && event.message.role === "system") {
           const sections = Object.keys(event.message.sections ?? {});
@@ -197,7 +198,15 @@ export function createPiAgent(options: PiAgentOptions): Agent {
             },
           };
           const output = composeReply(text, replySettings, rules);
-          if (output.groups.length > 0) await onReply(output);
+          if (output.groups.length === 0) return;
+          try {
+            await onReply(output);
+          } catch (error) {
+            // Pi 会把订阅回调抛出的错误写成一条助手消息。让 Pi 正常收尾后再报告渠道错误。
+            const reason = error instanceof Error ? error.message : String(error);
+            replyError = new Error(`发送回复失败：${reason}`, { cause: error });
+            session.agent.abort();
+          }
         } else if (event.type === "tool_execution_start") {
           logger.info("工具调用", { event: "tool.start", toolName: event.toolName });
         } else if (event.type === "tool_execution_end") {
@@ -234,7 +243,9 @@ export function createPiAgent(options: PiAgentOptions): Agent {
             stepsSinceUserPrompt = 0;
             logger.info("Pi 输入", { event: "agent.input", length: text.length });
             await session.prompt(text, { expandPromptTemplates: false, source: "rpc" });
-            if (!signal?.aborted && session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
+            if (signal?.aborted) break;
+            if (replyError) throw replyError;
+            if (session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
           }
         } finally {
           signal?.removeEventListener("abort", abort);
