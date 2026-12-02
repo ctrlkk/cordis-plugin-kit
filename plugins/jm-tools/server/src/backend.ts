@@ -79,6 +79,7 @@ type ToolSearchResult = {
   total: number;
   redirect_aid?: string;
   results: ToolSearchItem[];
+  notice?: string;
 };
 
 type ToolDownloadImage = {
@@ -169,7 +170,7 @@ function renderSearch(result: Record<string, unknown>): string {
     return lines.join("\n");
   }
   const items = result.results as Record<string, unknown>[];
-  if (items.length === 0) return [...lines, "", "没有找到结果。"].join("\n");
+  if (items.length === 0) return [...lines, "", markdownText(result.notice) || "没有找到结果。"].join("\n");
   lines.push(
     "",
     ...items.map((item, index) => {
@@ -331,6 +332,7 @@ function jmSearch(log: Logger, client: JmClient) {
           query: keyword,
           page,
           total,
+          notice: content.length === 0 ? client.emptyContentMessage("没有找到结果。") : undefined,
           results: content.slice(0, limit).map((item) => ({
             album_id: item.id,
             name: item.name,
@@ -416,13 +418,14 @@ function jmRandom(log: Logger, client: JmClient) {
         const picked = categories[Math.floor(Math.random() * categories.length)] ?? "doujin";
         // 先取第一页拿总数，再随机跳一页，最后随机取一本。
         const first = await client.categoriesFilter(picked, 1, signal);
-        if (first.total <= 0 || first.content.length === 0) throw new JmError("随机抽取失败：分类下没有作品");
+        if (first.total <= 0 || first.content.length === 0) {
+          throw new JmError(client.emptyContentMessage("该分类没有找到作品。"));
+        }
         const maxPage = Math.min(Math.ceil(first.total / PAGE_SIZE), 100);
         const page = 1 + Math.floor(Math.random() * maxPage);
         const target = page === 1 ? first : await client.categoriesFilter(picked, page, signal);
-        if (target.content.length === 0) throw new JmError("随机抽取失败：目标页为空，请重试");
         const item = target.content[Math.floor(Math.random() * target.content.length)];
-        if (!item) throw new JmError("随机抽取失败：目标页为空，请重试");
+        if (!item) throw new JmError(client.emptyContentMessage("抽到的页面没有作品，请重试。"));
         const album = await client.getAlbum(item.id, signal);
         return toolResult(toAlbumResult(album));
       } catch (error) {
@@ -482,6 +485,7 @@ function jmRecommend(log: Logger, client: JmClient) {
           title: "JM 热门排行",
           page,
           total,
+          notice: content.length === 0 ? client.emptyContentMessage("该页暂无排行结果。") : undefined,
           results: content.slice(0, limit).map((item, index) => ({
             album_id: item.id,
             name: item.name,
@@ -537,12 +541,12 @@ function jmDownload(workspace: Workspace, log: Logger, client: JmClient) {
         const album = await client.getAlbum(album_id, signal);
         const photoId = photo_id ?? album.chapters[0]?.photo_id ?? album.album_id;
         const photo = await client.getPhoto(photoId, album, signal);
-        const scrambleId = Number(await client.getScrambleId(photo.photo_id, album.album_id, signal));
 
         const indexes = [...new Set(page_indexes)].sort((a, b) => a - b);
         if (indexes.some((index) => index >= photo.images.length)) {
           throw new JmError(`本章节共 ${photo.images.length} 页，请使用 0 到 ${photo.images.length - 1} 的页码`);
         }
+        const scrambleId = Number(await client.getScrambleId(photo.photo_id, album.album_id, signal));
 
         const images: ToolDownloadImage[] = [];
         const errors: { page_index: number; error: string }[] = [];
@@ -630,23 +634,25 @@ export default {
       schema: configSchema,
       defaults: configDefaults,
     });
-    // 客户端在首次工具调用时才初始化网络（域名更新 + cookies + 登录）。
     const client = new JmClient(logger);
-    const accountOf = (value: { username: string; password: string }) => ({
-      username: value.username,
-      password: value.password,
-    });
-    client.applyConfig(config.get().api_domains, config.get().image_domains, accountOf(config.get()));
+    const saved = config.get();
+    client.applyConfig(saved.api_domains, saved.image_domains, saved);
 
-    const snapshot = (): JmSnapshot => ({
-      api_domains: config.get().api_domains,
-      image_domains: config.get().image_domains,
-      builtin_api_domains: [...DEFAULT_API_DOMAINS],
-      builtin_image_domains: [...DEFAULT_IMAGE_DOMAINS],
-      username: config.get().username,
-      has_password: config.get().password.length > 0,
-      logged_in: client.loginStatus().loggedIn,
-    });
+    const snapshot = (): JmSnapshot => {
+      const saved = config.get();
+      const login = client.loginStatus();
+      return {
+        api_domains: saved.api_domains,
+        image_domains: saved.image_domains,
+        builtin_api_domains: [...DEFAULT_API_DOMAINS],
+        builtin_image_domains: [...DEFAULT_IMAGE_DOMAINS],
+        username: saved.username,
+        has_password: saved.password.length > 0,
+        logged_in: login.state === "logged_in",
+        login_status: login.state,
+        login_error: login.error,
+      };
+    };
 
     const app = new Hono();
     app.use("*", async (c, next) => {
@@ -654,6 +660,12 @@ export default {
       await next();
     });
     app.get("/", (c) => c.json(snapshot()));
+    app.post("/login", (c) => {
+      const { username, password } = config.get();
+      if (!username || !password) return c.json({ error: "请先保存 JM 用户名和密码。" }, 400);
+      client.startLogin();
+      return c.json(snapshot());
+    });
     app.put("/config", async (c) => {
       const result = configInputSchema.safeParse(await c.req.json().catch(() => null));
       if (!result.success) {
@@ -668,7 +680,7 @@ export default {
         // 密码留空表示保持已保存的密码不变。
         password: input.password ? input.password : prev.password,
       }));
-      client.applyConfig(next.api_domains, next.image_domains, accountOf(next));
+      client.applyConfig(next.api_domains, next.image_domains, next);
       logger.info("JM 配置已更新", {
         event: "config.updated",
         apiDomains: next.api_domains.length,

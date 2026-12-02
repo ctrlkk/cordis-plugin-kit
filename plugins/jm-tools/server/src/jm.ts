@@ -2,7 +2,9 @@ import { createHash, createDecipheriv } from "node:crypto";
 import { mkdir, copyFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
+import { waitWithSignal } from "utils/abort";
 import { z } from "zod";
+import type { JmLoginStatus } from "../../shared/config.ts";
 
 // 以下常量与协议细节整理自开源库 JMComic-Crawler-Python（jm_config.py / jm_toolkit.py / jm_client_impl.py）。
 const APP_VERSION = "2.1.13";
@@ -48,6 +50,11 @@ const API_ALBUM = "/album";
 const API_CHAPTER = "/chapter";
 const API_SCRAMBLE = "/chapter_view_template";
 const API_SETTING = "/setting";
+const CONTENT_PATHS = new Set([API_SEARCH, API_CATEGORIES_FILTER, API_ALBUM, API_CHAPTER]);
+const LOGIN_REQUIRED =
+  /(?:請|请|需要|必須|必须|尚未|未)(?:先)?(?:登[錄录]|登入)|(?:登[錄录]|登入)(?:後|后|才能|失效|過期|过期)|login required|not logged in|please (?:log|sign) in/i;
+const LOGIN_REQUIRED_MESSAGE = "JM 要求登录后才能访问此内容。请在 JM 工具配置页登录或重新登录后重试。";
+const DETAIL_FALLBACK_TIMEOUT = 8_000;
 
 const PAGE_SIZE = 80;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -84,6 +91,38 @@ function compareVersions(a: string, b: string): number {
     if (diff !== 0) return diff;
   }
   return 0;
+}
+
+function isEmptyData(data: unknown): boolean {
+  if (data == null || data === "") return true;
+  return typeof data === "object" && Object.keys(data).length === 0;
+}
+
+function isMissingDetail(data: unknown): boolean {
+  if (data == null) return true;
+  if (typeof data !== "object" || Array.isArray(data)) return false;
+  return !("name" in data) || data.name == null || (typeof data.name === "string" && data.name.trim() === "");
+}
+
+type DetailGap = "missing" | "no_images";
+
+function detailGap(path: string, data: unknown): DetailGap | undefined {
+  if (path !== API_ALBUM && path !== API_CHAPTER) return;
+  if (isMissingDetail(data)) return "missing";
+  if (path === API_CHAPTER && data !== null && typeof data === "object") {
+    const images = "images" in data ? data.images : undefined;
+    if (images == null || (Array.isArray(images) && images.length === 0)) return "no_images";
+  }
+}
+
+function readCookies(response: Response): Map<string, string> {
+  const cookies = new Map<string, string>();
+  for (const header of response.headers.getSetCookie()) {
+    const pair = header.split(";", 1)[0] ?? "";
+    const equals = pair.indexOf("=");
+    if (equals > 0) cookies.set(pair.slice(0, equals), pair.slice(equals + 1));
+  }
+  return cookies;
 }
 
 // ---------------------------------------------------------------- 响应结构
@@ -142,16 +181,14 @@ const photoDataSchema = z.looseObject({
   id: z.union([z.string(), z.number()]),
   name: z.string(),
   tags: z.string().nullish(),
-  images: z.array(z.string()),
+  images: z.array(z.string()).nullish(),
   series: z.array(chapterItemSchema).nullish(),
   series_id: z.union([z.string(), z.number()]).nullish(),
 });
 
 // /login 成功响应（解密后）：s 为会话令牌（AVS cookie），uid 为用户 ID。
-const loginResultSchema = z.looseObject({
-  s: z.string(),
-  uid: z.union([z.string(), z.number()]).optional(),
-  username: z.string().optional(),
+const loginResultSchema = z.object({
+  s: z.string().min(1),
 });
 
 export interface JmChapter {
@@ -228,7 +265,7 @@ function parsePhoto(data: z.infer<typeof photoDataSchema>, fromAlbum: JmAlbum | 
     name: data.name.trim(),
     sort: chapter ? toInt(chapter.sort) || 1 : 1,
     tags: (data.tags ?? "").trim() ? (data.tags ?? "").trim().split(/\s+/) : (fromAlbum?.tags ?? []),
-    images: data.images,
+    images: data.images ?? [],
   };
 }
 
@@ -239,30 +276,34 @@ interface ApiRequestOptions {
   secret?: string;
   /** 是否解密响应（/chapter_view_template 返回 HTML，不解密）。 */
   decode?: boolean;
-  /** 是否从响应头捕获 cookies。 */
-  captureCookies?: boolean;
   /** 提供时以 POST 表单提交（如 /login）。 */
   form?: Record<string, string>;
   timeout?: number;
+}
+
+interface ApiResponse {
+  data: unknown;
+  response: Response;
+  domain: string;
 }
 
 export class JmClient {
   private readonly ts = String(Math.floor(Date.now() / 1000));
   private customApiDomains: string[] = [];
   private customImageDomains: string[] = [];
-  private autoApiDomains: string[] | null = null;
   private apiDomains = [...DEFAULT_API_DOMAINS];
-  private imageDomains = [...DEFAULT_IMAGE_DOMAINS];
+  private settingImageDomain: string | undefined;
   private version = APP_VERSION;
-  private cookies: string | undefined;
-  private avs: string | undefined;
-  private loggedInAs: string | null = null;
+  private guestCookies = new Map<string, string>();
+  private session: { domain: string; cookies: Map<string, string> } | null = null;
+  private detailDomains = new Map<string, string>();
   private loginUsername = "";
   private loginPassword = "";
-  private loginPromise: Promise<boolean> | null = null;
-  private initialized = false;
+  private login: { state: JmLoginStatus; error: string | null } = { state: "logged_out", error: null };
+  private loginAttempt: { controller: AbortController; promise: Promise<void> } | null = null;
   private scrambleCache = new Map<string, string>();
   private initPromise: Promise<void> | null = null;
+  private apiLifetime = new AbortController();
 
   private readonly log: Logger;
 
@@ -272,54 +313,76 @@ export class JmClient {
 
   /** 应用插件配置：自定义域名与账号（均为可选，留空时使用内置域名 / 不登录）。 */
   applyConfig(apiDomains: string[], imageDomains: string[], account?: { username: string; password: string }): void {
-    this.customApiDomains = [...new Set(apiDomains.map(normalizeDomain).filter(Boolean))];
+    const domains = [...new Set(apiDomains.map(normalizeDomain).filter(Boolean))];
+    const domainsChanged = JSON.stringify(domains) !== JSON.stringify(this.customApiDomains);
     this.customImageDomains = [...new Set(imageDomains.map(normalizeDomain).filter(Boolean))];
-    // 自定义图片域名优先，内置域名兜底。
-    this.imageDomains = [...new Set([...this.customImageDomains, ...DEFAULT_IMAGE_DOMAINS])];
-    if (this.customApiDomains.length > 0) {
-      // 配置了自定义 API 域名时不做自动获取，完全以配置为准。
-      this.apiDomains = [...this.customApiDomains];
-    } else {
-      this.apiDomains = this.autoApiDomains ? [...this.autoApiDomains] : [...DEFAULT_API_DOMAINS];
+    if (domainsChanged) {
+      this.apiLifetime.abort();
+      this.apiLifetime = new AbortController();
+      this.initPromise = null;
+      this.customApiDomains = domains;
+      this.apiDomains = domains.length > 0 ? domains : [...DEFAULT_API_DOMAINS];
+      this.guestCookies.clear();
+      this.settingImageDomain = undefined;
+      this.version = APP_VERSION;
+      this.scrambleCache.clear();
     }
-    // 账号变更时丢弃已持有的会话，下次请求重新登录。
+    const accountChanged =
+      account && (account.username !== this.loginUsername || account.password !== this.loginPassword);
     if (account) {
-      const changed = account.username !== this.loginUsername || account.password !== this.loginPassword;
-      if (changed) {
-        this.loginUsername = account.username;
-        this.loginPassword = account.password;
-        this.avs = undefined;
-        this.loggedInAs = null;
-        this.loginPromise = null;
-        // 初始化已完成时立即用新账号登录；否则留给 doInit 处理。
-        if (this.initialized) void this.ensureLogin();
-      }
+      this.loginUsername = account.username;
+      this.loginPassword = account.password;
     }
+    if (domainsChanged || accountChanged) {
+      this.loginAttempt?.controller.abort();
+      this.loginAttempt = null;
+      this.session = null;
+      this.detailDomains = new Map();
+      this.login = { state: "logged_out", error: null };
+    }
+    if (this.login.state !== "logged_in") this.startLogin();
   }
 
   /** 当前登录状态（供配置页展示）。 */
-  loginStatus(): { loggedIn: boolean; username: string | null } {
-    return { loggedIn: this.loggedInAs !== null, username: this.loggedInAs };
+  loginStatus() {
+    return this.login;
+  }
+
+  startLogin(): void {
+    if (!this.loginUsername || !this.loginPassword || this.loginAttempt) return;
+    this.session = null;
+    this.detailDomains = new Map();
+    this.login = { state: "logging_in", error: null };
+    const controller = new AbortController();
+    const promise = this.doLogin(controller.signal).finally(() => {
+      if (this.loginAttempt?.controller === controller) this.loginAttempt = null;
+    });
+    this.loginAttempt = { controller, promise };
   }
 
   /** 初始化：尝试更新 API 域名列表，并请求 /setting 获取 cookies、最新图床域名与版本号。 */
-  private ensureInit(signal?: AbortSignal): Promise<void> {
-    this.initPromise ??= this.doInit(signal).catch((error) => {
-      this.initPromise = null;
+  private ensureInit(): Promise<void> {
+    if (this.initPromise) return this.initPromise;
+    const lifetime = this.apiLifetime.signal;
+    const signal = AbortSignal.any([lifetime, AbortSignal.timeout(22_000)]);
+    this.initPromise = this.doInit(signal).catch((error) => {
+      if (!lifetime.aborted) this.initPromise = null;
       throw error;
     });
     return this.initPromise;
   }
 
-  private async doInit(signal?: AbortSignal): Promise<void> {
+  private async doInit(signal: AbortSignal): Promise<void> {
     if (this.customApiDomains.length === 0) await this.updateApiDomains(signal);
     else
       this.log.info("已配置自定义 JM API 域名，跳过自动获取", {
         event: "jm.domains_custom",
         domains: this.customApiDomains,
       });
-    const setting = await this.requestApi(API_SETTING, {}, { captureCookies: true, timeout: 15_000 }, signal);
-    const data = settingSchema.parse(setting);
+    const setting = await this.requestApi(API_SETTING, {}, { timeout: 5_000 }, signal);
+    signal.throwIfAborted();
+    const data = settingSchema.parse(setting.data);
+    this.guestCookies = readCookies(setting.response);
 
     const version = data.jm3_version;
     if (version && /^\d+(\.\d+){1,2}$/.test(version) && compareVersions(version, this.version) > 0) {
@@ -327,168 +390,216 @@ export class JmClient {
       this.version = version;
     }
 
-    const imgHost = data.img_host;
-    if (imgHost) {
-      const domain = imgHost.replace(/^https?:\/\//, "").split("/")[0];
-      if (domain && !this.imageDomains.includes(domain)) this.imageDomains.unshift(domain);
-    }
-    this.initialized = true;
-    // 配置了账号时登录；失败仅告警，公开内容仍可访问。
-    await this.ensureLogin(signal);
+    this.settingImageDomain = data.img_host?.replace(/^https?:\/\//, "").split("/")[0] || undefined;
   }
 
-  /** 登录并持有 AVS 会话令牌（每次账号只尝试一次，失败不重试）。 */
-  private ensureLogin(signal?: AbortSignal): Promise<boolean> {
-    if (!this.loginUsername || !this.loginPassword) return Promise.resolve(false);
-    this.loginPromise ??= this.doLogin(signal).catch((error) => {
-      this.loginPromise = null;
-      throw error;
-    });
-    return this.loginPromise;
+  /** 工具调用可取消等待；后台登录继续，以便配置页和其他调用者共享结果。 */
+  private async ensureReady(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    const lifetime = this.apiLifetime.signal;
+    await waitWithSignal(this.ensureInit(), signal);
+    while (this.loginAttempt) await waitWithSignal(this.loginAttempt.promise, signal);
+    lifetime.throwIfAborted();
+    signal?.throwIfAborted();
   }
 
-  private async doLogin(signal?: AbortSignal): Promise<boolean> {
+  private async doLogin(cancel: AbortSignal): Promise<void> {
+    const signal = AbortSignal.any([cancel, AbortSignal.timeout(28_000)]);
+    const form = { username: this.loginUsername, password: this.loginPassword };
     try {
-      const data = loginResultSchema.parse(
-        await this.requestApi(
-          API_LOGIN,
-          {},
-          { form: { username: this.loginUsername, password: this.loginPassword }, captureCookies: true },
-          signal,
-        ),
-      );
-      this.avs = data.s;
-      this.loggedInAs = data.username || this.loginUsername;
-      this.log.info("JM 登录成功", {
-        event: "jm.login",
-        username: this.loggedInAs,
-        userId: data.uid !== undefined ? String(data.uid) : undefined,
-      });
-      return true;
+      await waitWithSignal(this.ensureInit(), signal);
+      signal.throwIfAborted();
+      const { data, response, domain } = await this.requestApi(API_LOGIN, {}, { form, timeout: 5_000 }, signal);
+      signal.throwIfAborted();
+      const cookies = readCookies(response);
+      cookies.set("AVS", loginResultSchema.parse(data).s);
+      this.session = { domain, cookies };
+      this.login = { state: "logged_in", error: null };
+      this.log.info("JM 登录成功", { event: "jm.login" });
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (cancel.aborted) return;
+      let message = "无法连接 JM 登录服务，请检查 API 域名或稍后重试。";
+      if (signal.aborted || (error instanceof Error && error.name === "TimeoutError")) {
+        message = "JM 登录超时，请稍后重试。";
+      } else if (error instanceof JmError && error.code === 401) {
+        message = "JM 拒绝了登录，请检查用户名和密码后重试。";
+      } else if (error instanceof z.ZodError) {
+        message = "JM 返回的登录数据格式异常，请稍后重试。";
+      }
+      this.login = { state: "failed", error: message };
       this.log.warn("JM 登录失败，将以未登录状态访问", {
         event: "jm.login_failed",
-        username: this.loginUsername,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: message,
+        code: error instanceof JmError ? error.code : undefined,
       });
-      return false;
     }
   }
 
-  private async updateApiDomains(signal?: AbortSignal): Promise<void> {
+  private async updateApiDomains(signal: AbortSignal): Promise<void> {
     for (const server of DOMAIN_SERVER_LIST) {
+      signal.throwIfAborted();
       try {
         const response = await fetch(server, {
           headers: { "User-Agent": USER_AGENT },
-          signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
         });
         if (!response.ok) continue;
         let text = await response.text();
         while (text.length > 0 && text.charCodeAt(0) > 127) text = text.slice(1);
         const json = JSON.parse(aesEcbDecrypt(text, "", API_DOMAIN_SERVER_SECRET)) as { Server?: unknown };
-        if (Array.isArray(json.Server) && json.Server.every((item) => typeof item === "string" && item.length > 0)) {
-          this.log.info("已更新 JM API 域名", { event: "jm.domains_updated", domains: json.Server });
-          this.autoApiDomains = json.Server;
-          this.apiDomains = json.Server;
+        const domains = Array.isArray(json.Server)
+          ? json.Server.filter((item): item is string => typeof item === "string")
+              .map(normalizeDomain)
+              .filter((domain) => /^[a-z0-9.-]+$/i.test(domain))
+          : [];
+        if (domains.length > 0) {
+          signal.throwIfAborted();
+          this.apiDomains = [...new Set([...domains, ...DEFAULT_API_DOMAINS])];
+          this.log.info("已更新 JM API 域名", { event: "jm.domains_updated", domains });
           return;
         }
       } catch {
         // 域名服务器不可达时继续尝试下一个，最终回退到内置域名。
       }
     }
+    signal.throwIfAborted();
     this.log.info("未能从域名服务器获取 JM API 域名，使用内置域名", { event: "jm.domains_fallback" });
   }
 
   private headersFor(ts: string, secret: string): Record<string, string> {
-    const cookieParts = [this.cookies, this.avs ? `AVS=${this.avs}` : null].filter(Boolean);
+    const cookies = new Map([...this.guestCookies, ...(this.session?.cookies ?? [])]);
     return {
       "User-Agent": USER_AGENT,
       Accept: "application/json, text/plain, */*",
       "Accept-Language": "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7",
       token: md5hex(`${ts}${secret}`),
       tokenparam: `${ts},${this.version}`,
-      ...(cookieParts.length > 0 ? { Cookie: cookieParts.join("; ") } : {}),
+      ...(cookies.size > 0 ? { Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") } : {}),
     };
   }
 
-  /** 请求移动端 API，自动轮换域名；返回解密后的 JSON 数据（decode: false 时返回原文）。 */
+  /** 请求移动端 API，自动轮换域名；data 为解密后的 JSON 数据（decode: false 时为原文）。 */
   private async requestApi(
     path: string,
     params: Record<string, string>,
     options: ApiRequestOptions = {},
     signal?: AbortSignal,
-  ): Promise<unknown> {
-    const { secret = APP_TOKEN_SECRET, timeout = 30_000 } = options;
+  ): Promise<ApiResponse> {
+    const detail = path === API_ALBUM || path === API_CHAPTER;
+    const { secret = APP_TOKEN_SECRET, timeout = detail ? 5_000 : 30_000 } = options;
     // 普通接口的 token 与响应解密共用客户端固定的 this.ts；
     // /chapter_view_template 历史上要求独立时间戳。
     const ts = options.decode === false ? String(Math.floor(Date.now() / 1000)) : this.ts;
     const method = options.form ? "POST" : "GET";
     const query = new URLSearchParams(options.form ? {} : params);
+    const detailDomains = this.detailDomains;
+    const preferredDomain = (detail ? detailDomains.get(path) : undefined) ?? this.session?.domain;
+    const domains = preferredDomain
+      ? [preferredDomain, ...this.apiDomains.filter((domain) => domain !== preferredDomain)]
+      : this.apiDomains;
+    const headers = this.headersFor(ts, secret);
+    const requestSignal = signal ? AbortSignal.any([signal, this.apiLifetime.signal]) : this.apiLifetime.signal;
     const errors: string[] = [];
-    for (const domain of this.apiDomains) {
-      const deadline = AbortSignal.timeout(timeout);
-      const merged = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    let incomplete: { result: ApiResponse; gap: DetailGap; deadline: AbortSignal } | undefined;
+    for (const domain of domains) {
+      requestSignal.throwIfAborted();
+      if (incomplete?.deadline.aborted) break;
+      const merged = AbortSignal.any([
+        requestSignal,
+        AbortSignal.timeout(timeout),
+        ...(incomplete ? [incomplete.deadline] : []),
+      ]);
       try {
         const response = await fetch(`https://${domain}${path}?${query}`, {
           method,
           headers: {
-            ...this.headersFor(ts, secret),
+            ...headers,
             ...(options.form ? { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" } : {}),
           },
           body: options.form ? new URLSearchParams(options.form).toString() : undefined,
           signal: merged,
           redirect: "error",
         });
-        if (!response.ok) {
-          // 非 2xx 但带 JSON envelope 时是 API 层错误（如登录失败返回 401），
-          // 直接以错误信息抛出；否则视为域名不可用，轮换下一个。
-          if (options.decode !== false) {
-            const text = await response.text();
-            try {
-              return this.parseApiResponse(text, path, ts, options);
-            } catch (error) {
-              if (error instanceof JmError) throw error;
-            }
-          }
-          errors.push(`${domain}: HTTP ${response.status}`);
-          continue;
-        }
-        if (options.captureCookies) this.captureCookies(response);
+        // 服务端故障需切换域名，即使 5xx 响应体是有效的 JSON。
+        if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
         const text = await response.text();
-        return this.parseApiResponse(text, path, ts, options);
+        merged.throwIfAborted();
+        const data = this.parseApiResponse(text, path, ts, options, response);
+        const result = { data, response, domain };
+        const gap = detailGap(path, data);
+        if (!gap) {
+          // 只在备用域名实际提供可用详情时调整优先级。空响应不会覆盖上一次可用的域名。
+          if (detail && domain !== domains[0]) {
+            const schema = path === API_ALBUM ? albumDataSchema : photoDataSchema;
+            if (schema.safeParse(data).success) detailDomains.set(path, domain);
+          }
+          return result;
+        }
+        // 不同域名可能对同一个 ID 返回不同数据。短时尝试其他域名，同时保留已有的章节详情。
+        if (!incomplete) {
+          incomplete = { result, gap, deadline: AbortSignal.timeout(DETAIL_FALLBACK_TIMEOUT) };
+        } else if (incomplete.gap === "missing" && gap === "no_images") {
+          incomplete = { ...incomplete, result, gap };
+        }
       } catch (error) {
-        if (signal?.aborted) throw error;
+        requestSignal.throwIfAborted();
         if (error instanceof JmError) throw error;
         errors.push(`${domain}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    throw new JmError(`JM API 全部域名请求失败（${this.apiDomains.length} 个）：${errors.join("；")}`);
+    if (incomplete) return incomplete.result;
+    throw new JmError(`JM API 全部域名请求失败（${domains.length} 个）：${errors.join("；")}`);
   }
 
-  private parseApiResponse(text: string, path: string, ts: string, options: ApiRequestOptions): unknown {
-    if (options.decode === false) return text;
-    const envelope = envelopeSchema.parse(JSON.parse(text));
-    if (envelope.code !== 200) {
-      throw new JmError(envelope.errorMsg || `JM API 返回 code=${envelope.code}（${path}）`);
+  private parseApiResponse(
+    text: string,
+    path: string,
+    ts: string,
+    options: ApiRequestOptions,
+    response: Response,
+  ): unknown {
+    const isContent = CONTENT_PATHS.has(path);
+    if (response.status === 401 && (isContent || path === API_LOGIN)) {
+      throw new JmError(isContent ? LOGIN_REQUIRED_MESSAGE : "JM 拒绝了登录", 401);
     }
-    const { data } = envelope;
+    if (options.decode === false) {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return text;
+    }
+    if (isContent && response.ok && text.trim() === "") return null;
+    const envelope = envelopeSchema.parse(JSON.parse(text));
+    const { code, data, errorMsg } = envelope;
+    if (isContent && (code === 401 || LOGIN_REQUIRED.test(errorMsg ?? ""))) {
+      throw new JmError(LOGIN_REQUIRED_MESSAGE, code);
+    }
+    if (isContent && code === 404) return null;
+    if (code >= 500) throw new Error(`JM API 返回 code=${code}（${path}）`);
+    if (code !== 200) {
+      throw new JmError(errorMsg || `JM API 返回 code=${code}（${path}）`, code);
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (isContent && isEmptyData(data)) return null;
     if (typeof data !== "string" || data.length === 0) throw new JmError(`JM API 返回数据为空（${path}）`);
     const decoded = aesEcbDecrypt(data, ts, APP_TOKEN_SECRET);
-    return JSON.parse(decoded);
+    const payload: unknown = isContent && decoded.trim() === "" ? null : JSON.parse(decoded);
+    if (isContent && isEmptyData(payload)) return null;
+    return payload;
   }
 
-  private captureCookies(response: Response): void {
-    const setCookies = response.headers.getSetCookie?.() ?? [];
-    const pairs = setCookies.map((item) => item.split(";")[0] ?? "").filter((item) => item.includes("="));
-    if (pairs.length > 0) this.cookies = pairs.join("; ");
+  emptyContentMessage(message: string): string {
+    if (this.session) return message;
+    return `${message} 部分内容需要登录后才能访问，可在 JM 工具配置页登录后重试。`;
   }
 
   // ------------------------------------------------------------ 对外方法
 
   async getAlbum(albumId: string, signal?: AbortSignal): Promise<JmAlbum> {
-    await this.ensureInit(signal);
-    const album = parseAlbum(albumDataSchema.parse(await this.requestApi(API_ALBUM, { id: albumId }, {}, signal)));
+    await this.ensureReady(signal);
+    const { data } = await this.requestApi(API_ALBUM, { id: albumId }, {}, signal);
+    if (isMissingDetail(data)) {
+      throw new JmError(this.emptyContentMessage("JM 暂未返回该专辑的详情，请确认专辑 ID 或稍后重试。"));
+    }
+    const album = parseAlbum(albumDataSchema.parse(data));
     // 传入的可能是章节 ID：series_id 非 0 且不同于本 ID 时，重定向到所属专辑。
     if (album.series_id !== "0" && album.series_id !== album.album_id) {
       return this.getAlbum(album.series_id, signal);
@@ -497,20 +608,25 @@ export class JmClient {
   }
 
   async getPhoto(photoId: string, fromAlbum: JmAlbum | null, signal?: AbortSignal): Promise<JmPhoto> {
-    await this.ensureInit(signal);
-    return parsePhoto(
-      photoDataSchema.parse(await this.requestApi(API_CHAPTER, { id: photoId }, {}, signal)),
-      fromAlbum,
-    );
+    await this.ensureReady(signal);
+    const { data } = await this.requestApi(API_CHAPTER, { id: photoId }, {}, signal);
+    if (isMissingDetail(data)) {
+      throw new JmError(this.emptyContentMessage("JM 暂未返回该章节的详情，请确认章节 ID 或稍后重试。"));
+    }
+    const photo = parsePhoto(photoDataSchema.parse(data), fromAlbum);
+    if (photo.images.length === 0) {
+      throw new JmError(this.emptyContentMessage("JM 返回了章节详情，但未提供图片列表，请稍后重试。"));
+    }
+    return photo;
   }
 
   /** 获取章节的 scramble_id（同一专辑的章节共享同一个值，按专辑缓存）。 */
   async getScrambleId(photoId: string, albumId: string, signal?: AbortSignal): Promise<string> {
     const cached = this.scrambleCache.get(albumId);
     if (cached) return cached;
-    await this.ensureInit(signal);
+    await this.ensureReady(signal);
     try {
-      const html = await this.requestApi(
+      const { data: html } = await this.requestApi(
         API_SCRAMBLE,
         { id: photoId, mode: "vertical", page: "0", app_img_shunt: "1", express: "off", v: this.ts },
         // 该接口用不同的密钥，且返回 HTML 而非加密 JSON。
@@ -545,15 +661,14 @@ export class JmClient {
     }: { mainTag?: number; order?: string; time?: string; page?: number },
     signal?: AbortSignal,
   ): Promise<{ total: number; content: z.infer<typeof searchContentItemSchema>[]; redirectAid: string | null }> {
-    await this.ensureInit(signal);
-    const data = searchResultSchema.parse(
-      await this.requestApi(
-        API_SEARCH,
-        { main_tag: String(mainTag), search_query: query, page: String(page), o: order, t: time },
-        {},
-        signal,
-      ),
+    await this.ensureReady(signal);
+    const { data: result } = await this.requestApi(
+      API_SEARCH,
+      { main_tag: String(mainTag), search_query: query, page: String(page), o: order, t: time },
+      {},
+      signal,
     );
+    const data = searchResultSchema.parse(result ?? {});
     if (data.redirect_aid) return { total: 1, content: [], redirectAid: data.redirect_aid };
     return { total: toInt(data.total), content: data.content ?? [], redirectAid: null };
   }
@@ -564,17 +679,26 @@ export class JmClient {
     signal?: AbortSignal,
     time: "a" | "t" | "w" | "m" = "a",
   ): Promise<{ total: number; content: z.infer<typeof searchContentItemSchema>[] }> {
-    await this.ensureInit(signal);
+    await this.ensureReady(signal);
     // o 参数：全部时间为 mv；日/周/月榜为 mv_t / mv_w / mv_m。
     const o = time === "a" ? "mv" : `mv_${time}`;
-    const data = searchResultSchema.parse(
-      await this.requestApi(API_CATEGORIES_FILTER, { page: String(page), order: "", c: category, o }, {}, signal),
+    const { data: result } = await this.requestApi(
+      API_CATEGORIES_FILTER,
+      { page: String(page), order: "", c: category, o },
+      {},
+      signal,
     );
+    const data = searchResultSchema.parse(result ?? {});
     return { total: toInt(data.total), content: data.content ?? [] };
   }
 
+  private get imageDomains(): string[] {
+    const setting = this.settingImageDomain ? [this.settingImageDomain] : [];
+    return [...new Set([...this.customImageDomains, ...setting, ...DEFAULT_IMAGE_DOMAINS])];
+  }
+
   imageUrl(photoId: string, fileName: string): string {
-    const domain = this.imageDomains[0] ?? DEFAULT_IMAGE_DOMAINS[0] ?? "cdn-msp.jmapiproxy1.cc";
+    const domain = this.imageDomains[0] ?? DEFAULT_IMAGE_DOMAINS[0];
     return `https://${domain}/media/photos/${photoId}/${fileName}`;
   }
 
@@ -583,21 +707,25 @@ export class JmClient {
   }
 
   imageHeaders(): Record<string, string> {
+    const avs = this.session?.cookies.get("AVS");
     return {
       "User-Agent": USER_AGENT,
       Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
       "X-Requested-With": "com.JMComic3.app",
-      Referer: `https://${this.apiDomains[0]}/`,
+      Referer: `https://${this.session?.domain ?? this.apiDomains[0]}/`,
       "Accept-Language": "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7",
-      ...(this.avs ? { Cookie: `AVS=${this.avs}` } : {}),
+      ...(avs ? { Cookie: `AVS=${avs}` } : {}),
     };
   }
 }
 
 export class JmError extends Error {
-  constructor(message: string) {
+  readonly code: number | undefined;
+
+  constructor(message: string, code?: number) {
     super(message);
     this.name = "JmError";
+    this.code = code;
   }
 }
 

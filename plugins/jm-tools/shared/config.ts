@@ -1,3 +1,5 @@
+export type JmLoginStatus = "logged_out" | "logging_in" | "logged_in" | "failed";
+
 /** 页面展示的快照：自定义域名与内置回退域名分开展示；不回传密码。 */
 export interface JmSnapshot {
   api_domains: string[];
@@ -8,8 +10,9 @@ export interface JmSnapshot {
   username: string;
   /** 是否已保存密码。 */
   has_password: boolean;
-  /** 当前是否已登录（登录异步进行，保存后约 1~2 秒刷新）。 */
   logged_in: boolean;
+  login_status: JmLoginStatus;
+  login_error: string | null;
 }
 
 /** 保存配置时的请求体。 */

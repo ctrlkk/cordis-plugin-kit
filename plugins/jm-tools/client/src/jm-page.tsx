@@ -83,6 +83,14 @@ export function JmPage({ apiBase, meta, navigate }: SlotProps) {
   }
 
   const dirty = !!data && !!current && !sameDraft(current, draftOf(data));
+  const loginLabel =
+    data &&
+    {
+      logged_out: "未登录",
+      logging_in: "账号已保存，登录中…",
+      logged_in: `已登录：${data.username}`,
+      failed: "登录失败",
+    }[data.login_status];
 
   return (
     <section className="plugin-page" aria-label="JM 工具">
@@ -107,12 +115,8 @@ export function JmPage({ apiBase, meta, navigate }: SlotProps) {
               </div>
               <p className="muted">部分专辑与更高清晰度需要登录后才能访问；账号保存在本地插件数据目录。</p>
             </div>
-            <span className={data.logged_in ? "jm-login-ok" : "muted"}>
-              {data.logged_in
-                ? `已登录：${data.username}`
-                : data.username && data.has_password
-                  ? "账号已保存，登录中…"
-                  : "未登录"}
+            <span className={data.logged_in ? "jm-login-ok" : "muted"} role="status">
+              {loginLabel}
             </span>
           </div>
           <div className="channel-card-body">
@@ -137,9 +141,17 @@ export function JmPage({ apiBase, meta, navigate }: SlotProps) {
                 onChange={(event) => edit((value) => ({ ...value, password: event.target.value }))}
               />
             </Field>
-            <p className="muted">
-              保存后自动登录；登录失败（如密码错误）不影响公开内容的访问，详情见服务端日志。修改用户名后密码需重新填写。
-            </p>
+            <p className="muted">保存后自动登录。登录失败时仍可访问公开内容。更换账号时请同时填写新密码。</p>
+            {data.login_error && <Alert tone="fail">{data.login_error}</Alert>}
+            {data.username && data.has_password && data.login_status !== "logging_in" && (
+              <Button
+                type="button"
+                disabled={busy || dirty}
+                onClick={() => void request("/login", "POST", undefined, "无法发起 JM 登录。")}
+              >
+                {data.logged_in ? "重新登录" : "重试登录"}
+              </Button>
+            )}
           </div>
         </div>
       )}
