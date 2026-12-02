@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import { access, readdir, readFile, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Context, type Fiber } from "@deepseek-ai/cordis";
@@ -205,8 +205,8 @@ export async function createPluginHost(options: HostOptions) {
     const { id } = record.manifest;
     try {
       if (!options.source) await updateClient(record);
+      // 数据目录不预先创建：只有真正落盘的插件（经 json-config 等写入方）才会按需建立目录。
       const dataDir = join(options.dataDir, id);
-      await mkdir(dataDir, { recursive: true });
       // 后端是可选侧：纯前端插件跳过后端装载，仍由前端运行时接管页面。
       if (record.hasBackend) {
         const backend = await loadBackend(record);
