@@ -6,6 +6,8 @@ packages:
 
 allowBuilds:
   esbuild: true
+  # JM 工具的图片还原依赖 sharp，安装时需要下载预编译二进制。
+  sharp: true
   # Pi SDK 的间接依赖：genai 的 preinstall 是空操作，protobufjs 的 postinstall 只写元数据，都不需要。
   "@google/genai": false
   protobufjs: false

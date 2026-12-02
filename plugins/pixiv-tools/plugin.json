@@ -1,0 +1,5 @@
+{
+  "id": "pixiv-tools",
+  "name": "Pixiv 工具",
+  "description": "为 Agent 提供 pixiv_search（搜索插画/漫画/作者）、pixiv_user（作者主页与作品列表）、pixiv_recommend（相关作品推荐）、pixiv_ranking（排行榜）与 pixiv_download（下载图片或动图 ZIP 到缓存）五个工具；可在 WebUI 中配置登录 Cookie 以访问受限内容。"
+}
