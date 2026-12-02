@@ -36,63 +36,72 @@ function failure(error: unknown, signal: AbortSignal): string {
 
 // ---------------------------------------------------------------- 工具结果结构
 
-const toolAlbumSchema = z.looseObject({
-  album_id: z.string(),
-  name: z.string(),
-  authors: z.array(z.string()),
-  tags: z.array(z.string()),
-  works: z.array(z.string()).optional(),
-  actors: z.array(z.string()).optional(),
-  description: z.string().nullable().optional(),
-  views: z.string().optional(),
-  likes: z.string().optional(),
-  comment_count: z.string().optional(),
-  series_id: z.string().optional(),
-  page_count: z.number().optional(),
-  pub_date: z.string().nullable().optional(),
-  url: z.url(),
-  chapters: z.array(z.looseObject({ photo_id: z.string(), sort: z.number(), name: z.string() })).optional(),
-});
+type ToolChapter = {
+  photo_id: string;
+  sort: number;
+  name: string;
+};
 
-const toolSearchItemSchema = z.looseObject({
-  album_id: z.string(),
-  name: z.string(),
-  author: z.string().optional(),
-  description: z.string().optional(),
-  category: z.string().optional(),
-  category_sub: z.string().optional(),
-  url: z.url(),
-});
+type ToolAlbum = {
+  album_id: string;
+  name: string;
+  authors: string[];
+  tags: string[];
+  works?: string[];
+  actors?: string[];
+  description?: string | null;
+  views?: string;
+  likes?: string;
+  comment_count?: string;
+  series_id?: string;
+  page_count?: number;
+  pub_date?: string | null;
+  url: string;
+  chapters?: ToolChapter[];
+};
 
-const toolSearchResultSchema = z.looseObject({
-  query: z.string(),
+type ToolSearchItem = {
+  album_id: string;
+  name: string;
+  author?: string;
+  description?: string;
+  category?: string | null;
+  category_sub?: string | null;
+  url: string;
+  rank?: number;
+};
+
+type ToolSearchResult = {
+  query: string;
   /** 列表标题（推荐榜等非搜索列表使用），默认「JM 搜索结果」。 */
-  title: z.string().optional(),
-  page: z.number(),
-  total: z.number(),
-  redirect_aid: z.string().optional(),
-  results: z.array(toolSearchItemSchema),
-});
+  title?: string;
+  page: number;
+  total: number;
+  redirect_aid?: string;
+  results: ToolSearchItem[];
+};
 
-const toolDownloadResultSchema = z.looseObject({
-  album_id: z.string(),
-  album_name: z.string(),
-  photo_id: z.string(),
-  photo_name: z.string(),
-  chapter_sort: z.number(),
-  total_images: z.number(),
-  album_page_count: z.number().optional(),
-  url: z.url(),
-  images: z.array(z.looseObject({ page_index: z.number(), path: z.string(), width: z.number(), height: z.number() })),
-  errors: z.array(z.looseObject({ page_index: z.number(), error: z.string() })).optional(),
-});
+type ToolDownloadImage = {
+  page_index: number;
+  path: string;
+  width: number;
+  height: number;
+};
 
-const toolResultSchema = z.union([
-  z.looseObject({ error: z.string() }),
-  toolAlbumSchema,
-  toolSearchResultSchema,
-  toolDownloadResultSchema,
-]);
+type ToolDownloadResult = {
+  album_id: string;
+  album_name: string;
+  photo_id: string;
+  photo_name: string;
+  chapter_sort: number;
+  total_images: number;
+  album_page_count?: number;
+  url: string;
+  images: ToolDownloadImage[];
+  errors?: { page_index: number; error: string }[];
+};
+
+type ToolResult = { error: string } | ToolAlbum | ToolSearchResult | ToolDownloadResult;
 
 // ---------------------------------------------------------------- Markdown 渲染
 
@@ -222,16 +231,15 @@ function renderResult(result: Record<string, unknown>): string {
     .join("\n");
 }
 
-function toolResult(result: Record<string, unknown>) {
-  const validatedResult = toolResultSchema.parse(result);
-  return { content: [{ type: "text" as const, text: renderResult(validatedResult) }], details: validatedResult };
+function toolResult(result: ToolResult) {
+  return { content: [{ type: "text" as const, text: renderResult(result) }], details: result };
 }
 
 // ---------------------------------------------------------------- 工具定义
 
 const ADULT_NOTE = "JM 为成人向漫画站点，返回内容为 R18 作品，仅在用户明确要求时使用。";
 
-function toAlbumResult(album: JmAlbum): Record<string, unknown> {
+function toAlbumResult(album: JmAlbum): ToolAlbum {
   return {
     album_id: album.album_id,
     name: album.name,
@@ -536,7 +544,7 @@ function jmDownload(workspace: Workspace, log: Logger, client: JmClient) {
           throw new JmError(`本章节共 ${photo.images.length} 页，请使用 0 到 ${photo.images.length - 1} 的页码`);
         }
 
-        const images: { page_index: number; path: string; width: number; height: number }[] = [];
+        const images: ToolDownloadImage[] = [];
         const errors: { page_index: number; error: string }[] = [];
         for (const index of indexes) {
           const fileName = photo.images[index];

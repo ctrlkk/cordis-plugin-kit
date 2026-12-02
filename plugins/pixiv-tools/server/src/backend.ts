@@ -25,93 +25,100 @@ function failure(error: unknown, signal: AbortSignal): string {
 
 // ---------------------------------------------------------------- 工具结果结构
 
-const toolArtworkResultSchema = z.looseObject({
-  illust_id: z.string(),
-  title: z.string(),
-  author_id: z.string().optional(),
-  author: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  illust_type: z.number().optional(),
-  x_restrict: z.number().optional(),
-  page_count: z.number().optional(),
-  create_date: z.string().optional(),
-  url: z.url(),
-});
+type ToolArtwork = {
+  illust_id: string;
+  title: string;
+  author_id?: string;
+  author?: string;
+  tags?: string[];
+  illust_type?: number;
+  x_restrict?: number;
+  page_count?: number;
+  create_date?: string;
+  rank?: number;
+  view_count?: number | null;
+  rating_count?: number | null;
+  url: string;
+};
 
-const toolAuthorResultSchema = z.looseObject({
-  author_id: z.string(),
-  author: z.string(),
-  image_url: z.string().nullable().optional(),
-  url: z.url(),
-});
+type ToolAuthor = {
+  author_id: string;
+  author: string;
+  image_url?: string | null;
+  url: string;
+};
 
-const toolSearchResultSchema = z.looseObject({
-  query: z.string(),
-  page: z.number(),
-  total: z.number(),
-  results: z.array(z.union([toolArtworkResultSchema, toolAuthorResultSchema])),
-});
+type ToolSearchResult = {
+  query: string;
+  page: number;
+  total: number;
+  results: (ToolArtwork | ToolAuthor)[];
+};
 
-const toolRecommendResultSchema = z.looseObject({
-  seed_illust_id: z.string(),
-  total: z.number(),
-  results: z.array(toolArtworkResultSchema),
-});
+type ToolRecommendResult = {
+  seed_illust_id: string;
+  total: number;
+  results: ToolArtwork[];
+};
 
-const toolRankingResultSchema = z.looseObject({
-  mode: z.string(),
-  content: z.string(),
-  date: z.string(),
-  page: z.number(),
-  total: z.number(),
-  has_more: z.boolean(),
-  results: z.array(toolArtworkResultSchema),
-});
+type ToolRankingResult = {
+  mode: string;
+  content: string;
+  date: string;
+  page: number;
+  total: number;
+  has_more: boolean;
+  results: ToolArtwork[];
+};
 
-const toolUserResultSchema = z.looseObject({
-  author_id: z.string(),
-  author: z.string(),
-  bio: z.string().nullable().optional(),
-  image_url: z.string().nullable().optional(),
-  website: z.string().nullable().optional(),
-  social: z.record(z.string(), z.unknown()).nullable().optional(),
-  following_count: z.number().optional(),
-  is_followed: z.boolean().optional(),
-  url: z.url(),
-  page: z.number(),
-  limit: z.number(),
-  total: z.number(),
-  has_more: z.boolean(),
-  works: z.array(toolArtworkResultSchema),
-});
+type ToolUserResult = {
+  author_id: string;
+  author: string;
+  bio?: string | null;
+  image_url?: string | null;
+  website?: string | null;
+  social?: Record<string, unknown> | null;
+  following_count?: number;
+  is_followed?: boolean;
+  url: string;
+  page: number;
+  limit: number;
+  total: number;
+  has_more: boolean;
+  works: ToolArtwork[];
+};
 
-const toolDownloadResultSchema = z.looseObject({
-  illust_id: z.string(),
-  title: z.string(),
-  author_id: z.string(),
-  author: z.string(),
-  tags: z.array(z.string()),
-  page_count: z.number(),
-  x_restrict: z.number(),
-  url: z.url(),
-  archive_path: z.string().optional(),
-  archive_format: z.string().optional(),
-  frame_count: z.number().optional(),
-  frames: z.array(z.object({ file: z.string(), delay: z.number() })).optional(),
-  images: z
-    .array(z.object({ page_index: z.number(), path: z.string(), width: z.number(), height: z.number() }))
-    .optional(),
-  errors: z.array(z.object({ page_index: z.number(), error: z.string() })).optional(),
-});
+type ToolDownloadImage = {
+  page_index: number;
+  path: string;
+  width: number;
+  height: number;
+};
 
-const toolResultSchema = z.union([
-  z.looseObject({ error: z.string() }),
-  toolSearchResultSchema,
-  toolUserResultSchema,
-  toolDownloadResultSchema,
-  toolRecommendResultSchema,
-  toolRankingResultSchema,
-]);
+type ToolDownloadResult = {
+  illust_id: string;
+  title: string;
+  author_id: string;
+  author: string;
+  tags: string[];
+  page_count: number;
+  x_restrict: number;
+  url: string;
+  archive_path?: string;
+  archive_format?: string;
+  frame_count?: number;
+  frames?: { file: string; delay: number }[];
+  images?: ToolDownloadImage[];
+  errors?: { page_index: number; error: string }[];
+};
+
+type ToolResult =
+  | { error: string }
+  | ToolSearchResult
+  | ToolUserResult
+  | ToolDownloadResult
+  | ToolRecommendResult
+  | ToolRankingResult;
 
 // ---------------------------------------------------------------- Markdown 渲染
 
@@ -311,9 +318,8 @@ function renderPixivResult(result: Record<string, unknown>): string {
     .join("\n");
 }
 
-function toolResult(result: Record<string, unknown>) {
-  const validatedResult = toolResultSchema.parse(result);
-  return { content: [{ type: "text" as const, text: renderPixivResult(validatedResult) }], details: validatedResult };
+function toolResult(result: ToolResult) {
+  return { content: [{ type: "text" as const, text: renderPixivResult(result) }], details: result };
 }
 
 // ---------------------------------------------------------------- 工具定义
@@ -407,7 +413,7 @@ function pixivSearch(log: Logger, client: PixivClient) {
           page,
           total: body.illustManga.total,
           results: body.illustManga.data
-            .filter((item) => !item.isMasked && item.title !== undefined)
+            .filter((item): item is typeof item & { title: string } => !item.isMasked && item.title !== undefined)
             .slice(0, limit)
             .map((item) => ({
               illust_id: item.id,
@@ -700,7 +706,7 @@ function pixivDownload(workspace: Workspace, log: Logger, client: PixivClient) {
           throw new PixivError(`作品共 ${pages.length} 页，请使用 0 到 ${pages.length - 1} 的页码`);
         }
 
-        const images: { page_index: number; path: string; width: number; height: number }[] = [];
+        const images: ToolDownloadImage[] = [];
         const errors: { page_index: number; error: string }[] = [];
         for (const index of indexes) {
           const page = pages[index];
