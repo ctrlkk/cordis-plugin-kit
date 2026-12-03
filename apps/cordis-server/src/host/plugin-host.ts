@@ -222,10 +222,9 @@ export async function createPluginHost(options: HostOptions) {
     } catch (error) {
       // 单个插件失败不会阻止其他插件启动；保留 Fiber，允许用户停用并清理。
       record.error = error instanceof Error ? error.message : String(error);
-      log(`「${record.manifest.name}」加载失败：${record.error}`, {
+      log(`「${record.manifest.name}」后端加载失败：${record.error}`, {
         level: "error",
         pluginId: id,
-        summary: "插件后端加载失败",
       });
     }
   }
