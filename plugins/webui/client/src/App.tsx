@@ -34,21 +34,14 @@ interface SidebarItem {
   description?: string;
 }
 
-/** 插件声明的导航条目优先；未声明（如已停用）的插件回退为清单里的名称。 */
-function sidebarItems(navEntries: readonly NavEntry[], plugins: readonly PluginInfo[]): SidebarItem[] {
-  const items: SidebarItem[] = navEntries.map((nav) => ({
+/** 侧边栏只显示插件主动注册的导航条目；未注册的插件不出现，可从总览页管理和打开。 */
+function sidebarItems(navEntries: readonly NavEntry[]): SidebarItem[] {
+  return navEntries.map((nav) => ({
     key: nav.key,
     pluginId: nav.pluginId,
     label: nav.entry.label,
     description: nav.entry.description,
   }));
-  const declared = new Set(items.map((item) => item.pluginId));
-  for (const plugin of plugins) {
-    if (!declared.has(plugin.id)) {
-      items.push({ key: `plugin:${plugin.id}`, pluginId: plugin.id, label: plugin.name });
-    }
-  }
-  return items;
 }
 
 export default function App({ runtime }: { runtime: ClientRuntime }) {
@@ -73,7 +66,7 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
   const busy = host.pending !== null;
   const clientsById = new Map(host.clients.map((client) => [client.id, client]));
   const navEntries = useSyncExternalStore(runtime.nav.subscribe, runtime.nav.getSnapshot);
-  const items = sidebarItems(navEntries, host.plugins);
+  const items = sidebarItems(navEntries);
   const pluginsById = new Map(host.plugins.map((plugin) => [plugin.id, plugin]));
   // 插件页渲染出来以后，页头由插件自己排版；宿主只在页面出不来（停用/失败/加载中）时兜底。
   const pageEntries = useSlotEntries(runtime.slots, "main", selectedId ?? undefined);
@@ -105,7 +98,7 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
           {host.loading && items.length === 0 ? (
             <div className="sidebar-empty">正在加载…</div>
           ) : items.length === 0 ? (
-            <div className="sidebar-empty">还没有插件，点击「重新扫描」加载。</div>
+            <div className="sidebar-empty">插件注册导航后会显示在这里，可从总览页管理和打开插件。</div>
           ) : (
             items.map((item) => (
               <button
@@ -136,9 +129,9 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
         <div className={`main-content ${selectedId !== null ? "is-plugin-page" : ""}`}>
           {pluginPage ? null : (
             <PageHeader
-              title={selected?.name ?? (selectedId === null ? "Cordis Playground" : "插件未找到")}
+              title={selected?.name ?? (selectedId === null ? "Cordis Playground" : "404")}
               description={
-                selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "这个插件可能已被移除。")
+                selected?.description ?? (selectedId === null ? "管理插件并查看插件页面。" : "此路由不存在。")
               }
               onBack={selectedId !== null ? () => navigate(null) : undefined}
               actions={
@@ -201,11 +194,22 @@ export default function App({ runtime }: { runtime: ClientRuntime }) {
               runAction={host.runAction}
               navigate={navigate}
             />
+          ) : host.loading ? (
+            <div className="empty-state" aria-live="polite">
+              <span className="spinner" />
+              <p>正在加载插件列表…</p>
+            </div>
           ) : (
-            <div className="empty-state">
-              <p>插件列表中没有找到此插件。</p>
-              <button className="text-button" type="button" onClick={() => navigate(null)}>
-                返回插件列表
+            <div className="empty-state" role="alert">
+              <span className="empty-symbol">404</span>
+              <h2>此路由不存在</h2>
+              <p className="muted">
+                插件「{selectedId}」不在当前宿主里：可能已被移除、尚未扫描到，或从未安装。
+                <br />
+                注册了导航的插件会出现在侧边栏，其余插件可在总览页管理和打开。
+              </p>
+              <button className="button" type="button" onClick={() => navigate(null)}>
+                返回总览
               </button>
             </div>
           )}

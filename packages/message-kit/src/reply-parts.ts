@@ -1,10 +1,10 @@
-import type { AtPart, MessagePart } from "message-contract";
+import type { AtPart, ChannelPart } from "message-contract";
 
-export type PlainReplyPart = Exclude<MessagePart, AtPart>;
+export type PlainReplyPart = Exclude<ChannelPart, AtPart>;
 
 /** 用于不能混发图文的渠道：合并相邻文本，遇到媒体则按原顺序单独发送。 */
 export async function replyWithSeparateMedia(
-  parts: readonly MessagePart[],
+  parts: readonly ChannelPart[],
   sendPart: (part: PlainReplyPart) => Promise<unknown>,
 ) {
   let text = "";

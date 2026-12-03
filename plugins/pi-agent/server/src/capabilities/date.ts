@@ -1,7 +1,7 @@
-import type { AgentContextProvider } from "message-contract";
+import type { AgentCapability } from "message-contract";
 import { dayjs } from "message-kit";
 
-export function createDateProvider(): AgentContextProvider {
+export function createDateCapability(): AgentCapability {
   return {
     name: "date",
     async sections() {

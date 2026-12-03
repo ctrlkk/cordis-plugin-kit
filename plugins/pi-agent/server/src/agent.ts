@@ -8,11 +8,8 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { Agent, AgentContext, AgentRunInput, Workspace } from "message-contract";
-import { composeReply, createStickerStore, type ReplySettings } from "message-kit";
-import { createDateProvider } from "./context/date.ts";
-import { createMemoryProvider } from "./context/memory.ts";
-import { createStickerProvider } from "./context/sticker.ts";
+import type { Agent, AgentCapabilities, AgentRunInput, AgentTool, AgentTools, Workspace } from "message-contract";
+import { composeReply, type ReplySettings } from "message-kit";
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { createSessionStore } from "./pi-session.ts";
@@ -43,12 +40,12 @@ export interface PiAgentOptions {
   /** 读取角色提示词；文件不存在时使用默认占位。 */
   role(): Promise<string>;
   workspace: Workspace;
-  agentContext?: AgentContext;
+  agentCapabilities?: AgentCapabilities;
+  /** 其他插件注册的工具；每轮运行时读取，工具插件的启停在下一轮生效。 */
+  agentTools?: AgentTools;
   /** Pi 的凭据、模型配置与会话记录所在目录。 */
   piDir: string;
   logger: Logger;
-  /** 额外的自定义工具工厂，在工作区扩展之前加入；预留 give 用户后续接入自己的工具。 */
-  customTools?: ToolDefinition<any, any>[];
   /** 每次运行结束后回调，用于状态页。 */
   onRun?: (result: { outcome: RunOutcome; durationMs: number }) => void;
 }
@@ -70,15 +67,8 @@ function buildCapabilitiesPrompt(workspaceRoot: string) {
 export function createPiAgent(options: PiAgentOptions): Agent {
   const { logger, workspace } = options;
   const sessions = createSessionStore(join(options.piDir, "sessions"), workspace.root);
-  const stickers = createStickerStore(workspace.stickersDir);
-  const builtInProviders = [
-    createDateProvider(),
-    createMemoryProvider({ workspaceRoot: workspace.root, logger }),
-    createStickerProvider(stickers),
-  ];
   const systemContextExtension = createSystemContextExtension({
-    // 名字只是标识与排序键；真正的冲突面是段落键和快照类型，由 system-context 统一裁决。
-    providers: () => [...builtInProviders, ...(options.agentContext?.providers() ?? [])],
+    capabilities: () => options.agentCapabilities?.list() ?? [],
     logger,
   });
 
@@ -86,6 +76,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
     const startedAt = Date.now();
     let outcome: RunOutcome = "completed";
     try {
+      const rules = (options.agentCapabilities?.list() ?? [])
+        .flatMap(({ name, syntax }) => (syntax ? [{ name, syntax }] : []))
+        // marked 后注册的行内扩展优先尝试。
+        .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
       await mkdir(workspace.root, { recursive: true });
       const settings = options.getSettings();
       const agentDir = options.piDir;
@@ -121,9 +115,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         logger.error("加载工作区扩展失败", { event: "extension.load.failed", path: diagnostic.path });
       }
 
+      // 注册表里是结构兼容的 Pi 工具定义，在创建会话时直接交给 Pi。
       const customTools: ToolDefinition<any, any>[] = [
         viewImageTool(modelRuntime, model, workspace.root, logger),
-        ...(options.customTools ?? []),
+        ...(options.agentTools?.list() ?? []).map(asPiTool),
       ];
       if (sendFile) customTools.push(sendFileTool(sendFile, workspace.root, logger));
 
@@ -155,9 +150,10 @@ export function createPiAgent(options: PiAgentOptions): Agent {
 
       let pendingPrompt: AgentRunInput["input"] | undefined = input;
       let stepsSinceUserPrompt = 0;
+      let replyError: Error | undefined;
       const finishTurn = session.agent.finishTurn;
       session.agent.finishTurn = async (turn, turnSignal): Promise<TurnDecision | undefined> => {
-        if (signal?.aborted) return { action: "end" as const };
+        if (replyError || signal?.aborted) return { action: "end" };
         const decision = await finishTurn?.(turn, turnSignal);
         if (decision?.action === "end" || signal?.aborted || turnSignal?.aborted) return { action: "end" };
         if (turn.message.stopReason === "error" || turn.message.stopReason === "aborted") return decision ?? undefined;
@@ -174,7 +170,7 @@ export function createPiAgent(options: PiAgentOptions): Agent {
         return decision ?? undefined;
       };
 
-      // Session 的事件订阅不会等待异步回调；底层 Agent 的订阅会等待，保证发送顺序与错误传播。
+      // Session 的事件订阅不会等待异步回调；底层 Agent 的订阅会等待，保证发送顺序。
       const unsubscribeAgent = session.agent.subscribe(async (event) => {
         if (event.type === "message_end" && event.message.role === "system") {
           const sections = Object.keys(event.message.sections ?? {});
@@ -201,8 +197,16 @@ export function createPiAgent(options: PiAgentOptions): Agent {
               maxSplitNum: settings.splitter.max_split_num,
             },
           };
-          const output = composeReply(text, replySettings);
-          if (output.groups.length > 0) await onReply(output);
+          const output = composeReply(text, replySettings, rules);
+          if (output.groups.length === 0) return;
+          try {
+            await onReply(output);
+          } catch (error) {
+            // Pi 会把订阅回调抛出的错误写成一条助手消息。让 Pi 正常收尾后再报告渠道错误。
+            const reason = error instanceof Error ? error.message : String(error);
+            replyError = new Error(`发送回复失败：${reason}`, { cause: error });
+            session.agent.abort();
+          }
         } else if (event.type === "tool_execution_start") {
           logger.info("工具调用", { event: "tool.start", toolName: event.toolName });
         } else if (event.type === "tool_execution_end") {
@@ -239,7 +243,9 @@ export function createPiAgent(options: PiAgentOptions): Agent {
             stepsSinceUserPrompt = 0;
             logger.info("Pi 输入", { event: "agent.input", length: text.length });
             await session.prompt(text, { expandPromptTemplates: false, source: "rpc" });
-            if (!signal?.aborted && session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
+            if (signal?.aborted) break;
+            if (replyError) throw replyError;
+            if (session.agent.state.errorMessage) throw new Error(session.agent.state.errorMessage);
           }
         } finally {
           signal?.removeEventListener("abort", abort);
@@ -274,6 +280,12 @@ export function createPiAgent(options: PiAgentOptions): Agent {
   }
 
   return { name: "Pi Agent", run };
+}
+
+/** 注册表只要求工具有名字；Agent 插件用 Pi 的 ToolDefinition 收窄，结构不符的工具在创建会话时由 Pi 拒绝。 */
+function asPiTool(tool: AgentTool): ToolDefinition<any, any> {
+  if (typeof tool.execute !== "function") throw new Error(`Agent 工具「${tool.name}」缺少 execute`);
+  return tool as ToolDefinition<any, any>;
 }
 
 /** 角色提示词文件的读取；不存在时返回占位文本而不是失败。 */

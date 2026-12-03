@@ -4,6 +4,8 @@ export type { ChannelReplyContext } from "./channel.ts";
 export type { MediaKind, MediaMap, PendingMessage, UnifiedInboundMessage } from "./message.ts";
 export type {
   AtPart,
+  CapabilityPart,
+  ChannelPart,
   FilePart,
   ImagePart,
   MessagePart,
@@ -12,12 +14,15 @@ export type {
   VideoPart,
 } from "./parts.ts";
 export type {
-  AgentContext,
-  AgentContextProvider,
+  AgentCapabilities,
+  AgentCapability,
   AgentContextSnapshot,
+  AgentTool,
+  AgentTools,
   Bot,
   CacheDownloadOptions,
   CacheDownloadResult,
   MessageDispatch,
+  ReplySyntax,
   Workspace,
 } from "./services.ts";

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { z } from "zod";
 import type { Note } from "./types.ts";
 
@@ -14,11 +15,13 @@ export function createNotesStore(file: string) {
       throw err;
     }
     notes = [];
+    mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, "[]\n", "utf8");
   }
 
   // 数据很小，同步写入让读改写成为完整操作，避免并发请求覆盖彼此。
   const save = (next: Note[]) => {
+    mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
     notes = next;
   };

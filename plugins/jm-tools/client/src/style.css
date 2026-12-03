@@ -1,0 +1,5 @@
+/* JM 工具页面使用 cordis-ui 契约类（plugin-page / channel-card / muted / field 等），
+   仅补充多卡片之间的垂直间距（cordis-ui 未定义卡片堆叠规则）。 */
+.plugin-page .channel-card + .channel-card {
+  margin-top: var(--space-4);
+}

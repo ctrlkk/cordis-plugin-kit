@@ -1,7 +1,12 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Logger } from "@deepseek-ai/cordis";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { expect, test, vi } from "vitest";
-import type { AgentInput, AgentRunInput, Workspace } from "message-contract";
-import { createAgentContext } from "message-kit";
+import type { Hono } from "hono";
+import type { Agent, AgentInput, AgentRunInput, ReplySyntax, Workspace } from "message-contract";
+import { createAgentCapabilities, createAgentTools } from "message-kit";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createAgentSession: vi.fn(),
@@ -38,6 +43,8 @@ vi.mock("../src/pi-session.ts", () => ({
 vi.mock("../src/workspace-extensions.ts", () => ({ getWorkspaceExtensionPaths: vi.fn().mockResolvedValue([]) }));
 
 import { createPiAgent } from "../src/agent.ts";
+import backend from "../src/backend.ts";
+import { createBuiltInCapabilities } from "../src/capabilities/index.ts";
 import { createConfiguredModelRuntime } from "../src/pi-runtime.ts";
 import { getWorkspaceExtensionPaths } from "../src/workspace-extensions.ts";
 
@@ -59,10 +66,19 @@ function createWorkspace(): Workspace {
   return {
     root: "/workspace",
     cacheDir: "/workspace/cache",
-    stickersDir: "/workspace/stickers",
     downloadToCache: vi.fn(),
-    resolveStickerPath: vi.fn(async () => undefined),
   };
+}
+
+function registerBuiltInCapabilities(workspace: Workspace, logger: Logger) {
+  const capabilities = createAgentCapabilities();
+  const unregister = new Map(
+    createBuiltInCapabilities({ workspace, logger }).map((capability) => [
+      capability.name,
+      capabilities.register(capability),
+    ]),
+  );
+  return { capabilities, unregister };
 }
 
 /** 模拟一次 Pi 会话：prompt 执行时先走一次工具循环，再发出助手消息；prompt 钩子最先执行。 */
@@ -125,12 +141,16 @@ test("在工具循环边界用同一会话的下一次 prompt 接收新消息，
   });
   mocks.createAgentSession.mockResolvedValue({ session } as never);
   const onRun = vi.fn();
+  const workspace = createWorkspace();
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+  const { capabilities } = registerBuiltInCapabilities(workspace, logger);
   const agent = createPiAgent({
     getSettings: () => settings,
     role: async () => "角色",
-    workspace: createWorkspace(),
+    workspace,
+    agentCapabilities: capabilities,
     piDir: "/data/pi",
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+    logger,
     onRun,
   });
   const input2: AgentInput = {
@@ -191,7 +211,7 @@ test("在工具循环边界用同一会话的下一次 prompt 接收新消息，
         "看图：\n",
         { type: "image", href: "missing.png", alt: "图", raw: "![图](missing.png)" },
         " ",
-        { type: "sticker", name: "开心", raw: "[开心]" },
+        { type: "capability", name: "sticker", raw: "[开心]", data: { name: "开心" } },
         " 说明。",
       ],
       [{ type: "video", href: "missing.mp4", raw: "![视频](missing.mp4)" }],
@@ -219,14 +239,15 @@ test("没有渠道发文件能力时不提供 send_file 工具", async () => {
   expect(tools.tools).not.toContain("send_file");
 });
 
-test("每次运行读取最新的上下文提供者，重名提供者同样并入", async () => {
-  const agentContext = createAgentContext();
+test("每次运行读取最新的能力，注册表拒绝重名", async () => {
+  const workspace = createWorkspace();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const { capabilities, unregister } = registerBuiltInCapabilities(workspace, logger as never);
   const agent = createPiAgent({
     getSettings: () => settings,
     role: async () => "角色",
-    workspace: createWorkspace(),
-    agentContext,
+    workspace,
+    agentCapabilities: capabilities,
     piDir: "/data/pi",
     logger: logger as never,
   });
@@ -242,14 +263,165 @@ test("每次运行读取最新的上下文提供者，重名提供者同样并�
 
   expect(await loadContext()).toHaveBeenCalledTimes(3);
 
-  const unregister = agentContext.register({ name: "external" });
-  const unregisterMemory = agentContext.register({ name: "memory" });
-  expect(await loadContext()).toHaveBeenCalledTimes(5);
-  expect(logger.warn).not.toHaveBeenCalled();
+  expect(() => capabilities.register({ name: "memory" })).toThrow("已注册");
+  unregister.get("memory")!();
+  expect(await loadContext()).toHaveBeenCalledTimes(2);
 
-  unregisterMemory();
-  unregister();
+  const unregisterReplacement = capabilities.register({ name: "memory" });
   expect(await loadContext()).toHaveBeenCalledTimes(3);
+  unregisterReplacement();
+  expect(logger.warn).not.toHaveBeenCalled();
+});
+
+test("外部语法随注册生效，同位置优先匹配字典序靠前的能力，注销后保留原文", async () => {
+  const capabilities = createAgentCapabilities();
+  const agent = createPiAgent({
+    getSettings: () => settings,
+    role: async () => "角色",
+    workspace: createWorkspace(),
+    agentCapabilities: capabilities,
+    piDir: "/data/pi",
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+  });
+  const raw = "[external]";
+  const syntax: ReplySyntax<string> = { pattern: /^\[external\]/, toData: (match) => match[0] };
+  const unregisterFirst = capabilities.register({ name: "a-external", syntax });
+  const unregisterLast = capabilities.register({ name: "z-external", syntax });
+
+  async function runReply() {
+    mocks.createAgentSession.mockResolvedValue({ session: createSession({ reply: raw }) });
+    const onReply = vi.fn<AgentRunInput["onReply"]>(async () => {});
+    await agent.run(createRunInput({ onReply }));
+    expect(onReply).toHaveBeenCalledOnce();
+    return onReply.mock.lastCall?.[0];
+  }
+
+  expect(await runReply()).toEqual({ groups: [[{ type: "capability", name: "a-external", raw, data: raw }]] });
+  unregisterFirst();
+  expect(await runReply()).toEqual({ groups: [[{ type: "capability", name: "z-external", raw, data: raw }]] });
+  unregisterLast();
+  expect(await runReply()).toEqual({ groups: [[raw]] });
+});
+
+test("未提供能力注册表时仍可运行，不把贴纸语法解析为片段", async () => {
+  mocks.createAgentSession.mockResolvedValue({ session: createSession({ reply: "[开心]" }) });
+  const agent = createPiAgent({
+    getSettings: () => ({ ...settings, splitter: { ...settings.splitter, remove_bracketed_narration: false } }),
+    role: async () => "角色",
+    workspace: createWorkspace(),
+    piDir: "/data/pi",
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+  });
+  const onReply = vi.fn();
+
+  await agent.run(createRunInput({ onReply }));
+
+  expect(onReply).toHaveBeenCalledExactlyOnceWith({ groups: [["[开心]"]] });
+});
+
+test("启用、禁用与卸载 Pi Agent 时同步注册和释放内置能力", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "pi-agent-registration-"));
+  onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
+  const agentCapabilities = createAgentCapabilities();
+  agentCapabilities.register({ name: "external" });
+  const agentTools = createAgentTools();
+  const workspace = createWorkspace();
+  let registered: Agent | undefined;
+  const messageDispatch = {
+    registerAgent(agent: Agent) {
+      expect(registered).toBeUndefined();
+      expect(agentCapabilities.list().map(({ name }) => name)).toEqual(["external", "date", "memory", "sticker"]);
+      registered = agent;
+      return () => {
+        registered = undefined;
+      };
+    },
+    get agentName() {
+      return registered?.name ?? null;
+    },
+  };
+  let api!: Hono;
+  let detach!: () => void;
+  const scope = {
+    agentCapabilities,
+    agentTools,
+    workspace,
+    messageDispatch,
+    effect: (setup: () => () => void) => {
+      detach = setup();
+    },
+  };
+  backend.apply(
+    {
+      logger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+      inject: (_services: string[], apply: (current: typeof scope) => void) => apply(scope),
+      effect: (setup: () => unknown) => setup(),
+      webui: {
+        register(_id: string, app: Hono) {
+          api = app;
+        },
+      },
+    } as never,
+    { id: "pi-agent", dataDir },
+  );
+
+  const updateEnabled = (enabled: boolean) =>
+    api.request("/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...settings, enabled }),
+    });
+
+  expect((await updateEnabled(true)).status).toBe(200);
+  expect(registered?.name).toBe("Pi Agent");
+  // 工具在每轮运行时从注册表读取：插件启停在下一轮生效，不需要重新注册 Agent。
+  const unregisterTool = agentTools.register({ name: "web_search", execute: () => {} });
+  expect(registered?.name).toBe("Pi Agent");
+  expect(await (await api.request("/")).json()).toMatchObject({ tools: expect.arrayContaining(["web_search"]) });
+  unregisterTool();
+  expect(await (await api.request("/")).json()).toMatchObject({ tools: expect.not.arrayContaining(["web_search"]) });
+  expect((await updateEnabled(false)).status).toBe(200);
+  expect(registered).toBeUndefined();
+  expect(agentCapabilities.list()).toEqual([{ name: "external" }]);
+  expect((await updateEnabled(true)).status).toBe(200);
+  expect(registered?.name).toBe("Pi Agent");
+
+  detach();
+  expect(registered).toBeUndefined();
+  expect(agentCapabilities.list()).toEqual([{ name: "external" }]);
+});
+
+test("其他插件注册的工具在每轮创建会话时交给 Pi，停用后下一轮即消失", async () => {
+  const agentTools = createAgentTools();
+  const webSearch = { name: "web_search", execute: vi.fn() };
+  const unregister = agentTools.register(webSearch);
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+  const agent = createPiAgent({
+    getSettings: () => settings,
+    role: async () => "角色",
+    workspace: createWorkspace(),
+    agentTools,
+    piDir: "/data/pi",
+    logger,
+  });
+
+  mocks.createAgentSession.mockResolvedValue({ session: createSession() } as never);
+  await agent.run(createRunInput());
+  expect(mocks.createAgentSession).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      tools: expect.arrayContaining(["web_search"]),
+      customTools: expect.arrayContaining([expect.objectContaining({ name: "view_image" }), webSearch]),
+    }),
+  );
+
+  unregister();
+  await agent.run(createRunInput());
+  expect(mocks.createAgentSession).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      tools: expect.not.arrayContaining(["web_search"]),
+      customTools: expect.not.arrayContaining([webSearch]),
+    }),
+  );
 });
 
 test("调度器中止时停止本轮，不把中止当作失败", async () => {

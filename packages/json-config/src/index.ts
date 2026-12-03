@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 interface JsonConfigOptions<T> {
   file: string;
@@ -26,6 +27,8 @@ function readJsonConfig<T>({ file, schema, defaults }: JsonConfigOptions<T>): T 
 }
 
 function writeJsonConfig(file: string, contents: string) {
+  // 只在真正落盘时创建目录，让不保存配置的插件不产生数据目录。
+  mkdirSync(dirname(file), { recursive: true });
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporary, contents, { mode: 0o600 });
@@ -40,7 +43,7 @@ function writeJsonConfig(file: string, contents: string) {
   }
 }
 
-/** 为插件维护一份服务端配置；调用方负责创建目录以及决定何时应用配置。 */
+/** 为插件维护一份服务端配置；首次写入时才创建配置文件所在目录。 */
 export function createJsonConfig<T>(options: JsonConfigOptions<T>) {
   let current = readJsonConfig(options);
   let updating = false;

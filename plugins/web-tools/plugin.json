@@ -1,0 +1,5 @@
+{
+  "id": "web-tools",
+  "name": "网络查询工具",
+  "description": "为 Agent 提供 web_search（Exa / Parallel 实时搜索）与 web_fetch（抓取网页并转为 Markdown）两个工具。"
+}

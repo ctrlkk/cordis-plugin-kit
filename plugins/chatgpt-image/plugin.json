@@ -1,0 +1,5 @@
+{
+  "id": "chatgpt-image",
+  "name": "ChatGPT 画图",
+  "description": "为 Agent 提供 chatgpt_image 工具，使用 ChatGPT 订阅的 Codex 额度生成或编辑图片，结果保存到工作区。"
+}

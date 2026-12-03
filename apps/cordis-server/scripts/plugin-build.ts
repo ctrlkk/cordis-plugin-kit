@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { pluginBackendSourceEntry } from "cordis-plugin-sdk/artifacts";
+import { access, mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
+import { pluginBackendSourceEntry, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { type BuildOptions, type BuildResult, build, formatMessages } from "esbuild";
 
 export interface PluginSource {
@@ -9,6 +9,9 @@ export interface PluginSource {
   directory: string;
   clientDirectory: string;
   serverDirectory: string;
+  /** 两侧均可选，但至少存在一侧；构建与清单发布按侧别裁剪。 */
+  hasBackend: boolean;
+  hasFrontend: boolean;
   manifest: string;
 }
 
@@ -45,11 +48,28 @@ export async function readPluginSource(pluginsDir: string, id: string): Promise<
   if (!parsed || typeof parsed !== "object" || !("id" in parsed) || parsed.id !== id) {
     throw new Error(`${id} 的目录名必须与插件 id 相同`);
   }
+  const [hasBackend, hasFrontend] = await Promise.all([
+    access(join(directory, "server", pluginBackendSourceEntry)).then(
+      () => true,
+      () => false,
+    ),
+    access(join(directory, "client", pluginFrontendSourceEntry)).then(
+      () => true,
+      () => false,
+    ),
+  ]);
+  if (!hasBackend && !hasFrontend) {
+    throw new Error(
+      `插件 ${id} 必须至少提供 server/${pluginBackendSourceEntry} 或 client/${pluginFrontendSourceEntry} 之一`,
+    );
+  }
   return {
     id,
     directory,
     clientDirectory: join(directory, "client"),
     serverDirectory: join(directory, "server"),
+    hasBackend,
+    hasFrontend,
     manifest,
   };
 }
@@ -70,7 +90,7 @@ export async function buildErrorMessage(result: BuildResult) {
   return (await formatMessages(result.errors, { kind: "error", color: false })).join("\n").trim();
 }
 
-export async function backendBuildOptions(options: PluginBuildOptions): Promise<BuildOptions> {
+async function backendBuildOptions(options: PluginBuildOptions) {
   const serverDirectory = resolve(options.serverDirectory);
   const manifest = await readFile(join(serverDirectory, "package.json"), "utf8").catch(
     (error: NodeJS.ErrnoException) => {
@@ -86,12 +106,12 @@ export async function backendBuildOptions(options: PluginBuildOptions): Promise<
           optionalDependencies?: Record<string, string>;
           peerDependencies?: Record<string, string>;
         });
-  // 后端产物由宿主加载，无法从插件源码目录解析 workspace 依赖，因此把它们打入产物。
+  // 工作区源码打入产物，第三方依赖由插件自己的安装目录提供，保留原生模块和包内资源。
   const dependencies = Object.entries({ ...pkg?.dependencies, ...pkg?.optionalDependencies })
     .filter(([, version]) => !version.startsWith("workspace:"))
     .map(([name]) => name);
   const external = [...Object.keys(pkg?.peerDependencies ?? {}), ...dependencies];
-  return {
+  const buildOptions: BuildOptions = {
     absWorkingDir: serverDirectory,
     entryPoints: [`./${pluginBackendSourceEntry}`],
     outfile: join(resolve(options.outDir), "backend.js"),
@@ -109,6 +129,7 @@ export async function backendBuildOptions(options: PluginBuildOptions): Promise<
     write: false,
     logLevel: "silent",
   };
+  return { buildOptions, dependencies };
 }
 
 export async function publishBackend(result: BuildResult) {
@@ -121,8 +142,27 @@ export async function publishBackend(result: BuildResult) {
 }
 
 export async function buildPluginBackend(options: PluginBuildOptions) {
-  const buildOptions = await backendBuildOptions(options);
-  await publishBackend(await build(buildOptions));
+  const { buildOptions, dependencies } = await backendBuildOptions(options);
+  const result = await build(buildOptions);
+  for (const name of dependencies) {
+    if (!/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*$/.test(name)) throw new Error(`无效的插件依赖名：${name}`);
+    const source = resolve(options.serverDirectory, "node_modules", name);
+    const installed = await realpath(source).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!installed) continue;
+    const link = join(options.outDir, "node_modules", name);
+    await mkdir(dirname(link), { recursive: true });
+    // 逐个包链接，保留 pnpm 的解析结果。整目录联接会让 Windows 误解析内部的相对链接。
+    const windows = process.platform === "win32";
+    const target = windows ? source : relative(dirname(link), source);
+    try {
+      await symlink(target, link, windows ? "junction" : "dir");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || (await realpath(link)) !== installed) throw error;
+    }
+  }
+  await publishBackend(result);
 }
 
 export async function publishPluginManifest(source: PluginSource, outDir: string) {

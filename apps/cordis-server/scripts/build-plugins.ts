@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clientArtifactFile } from "cordis-plugin-sdk/artifacts";
+import { clientArtifactFile, pluginBackendSourceEntry, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
 import { buildPluginClient } from "./client-build.ts";
 import { buildPluginBackend, pluginDirectories, publishPluginManifest, readPluginSource } from "./plugin-build.ts";
 
@@ -31,28 +31,38 @@ for (const id of ids) {
       outDir: target,
     };
     if (part === "client") {
+      if (!source.hasFrontend) throw new Error(`插件 ${id} 没有前端（缺少 client/${pluginFrontendSourceEntry}）`);
       const client = await buildPluginClient(options);
       if (client.error) throw new Error(client.error);
     } else if (part === "server") {
+      if (!source.hasBackend) throw new Error(`插件 ${id} 没有后端（缺少 server/${pluginBackendSourceEntry}）`);
       await buildPluginBackend(options);
     } else {
-      const [client, backend] = await Promise.allSettled([buildPluginClient(options), buildPluginBackend(options)]);
+      // 只构建存在的侧别；缺失的一侧不参与 Promise.allSettled。
+      const [client, backend] = await Promise.allSettled([
+        source.hasFrontend ? buildPluginClient(options) : Promise.resolve({ revision: "", error: undefined }),
+        source.hasBackend ? buildPluginBackend(options) : Promise.resolve(),
+      ]);
       if (client.status === "rejected") throw client.reason;
       if (backend.status === "rejected") throw backend.reason;
       if (client.value.error) throw new Error(client.value.error);
     }
-    // 单独构建一侧时，只有另一侧的产物也存在才发布完整插件清单。
-    const ready = await Promise.all([
-      access(join(target, "backend.js")).then(
-        () => true,
-        () => false,
-      ),
-      access(join(target, clientArtifactFile)).then(
-        () => true,
-        () => false,
-      ),
+    // 存在的侧别产物全部就绪即发布清单；可选侧不阻塞发布。
+    const [backendReady, clientReady] = await Promise.all([
+      source.hasBackend
+        ? access(join(target, "backend.js")).then(
+            () => true,
+            () => false,
+          )
+        : true,
+      source.hasFrontend
+        ? access(join(target, clientArtifactFile)).then(
+            () => true,
+            () => false,
+          )
+        : true,
     ]);
-    if (ready.every(Boolean)) await publishPluginManifest(source, target);
+    if (backendReady && clientReady) await publishPluginManifest(source, target);
     console.log(`已构建插件 ${id}${part ? `（${part}）` : ""}`);
   } catch (error) {
     failed = true;

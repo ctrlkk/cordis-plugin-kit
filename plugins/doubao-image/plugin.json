@@ -1,0 +1,5 @@
+{
+  "id": "doubao-image",
+  "name": "豆包画图",
+  "description": "为 Agent 提供 doubao_image 工具，支持文生图和上传参考图，并按豆包账号的水印设置下载到本地缓存。"
+}

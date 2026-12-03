@@ -2,8 +2,8 @@ import type { Logger } from "@deepseek-ai/cordis";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Agent, ChannelReplyContext, PendingMessage, Workspace } from "message-contract";
-import { createWorkspace } from "message-kit";
+import type { Agent, AgentCapabilities, ChannelReplyContext, PendingMessage, Workspace } from "message-contract";
+import { createAgentCapabilities, createWorkspace } from "message-kit";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { DispatchSettings } from "../../shared/status.ts";
 
@@ -12,6 +12,7 @@ vi.mock("../src/reply-delivery.ts", () => ({
 }));
 
 import { createQueueLoop, type QueueLoop } from "../src/queue-loop.ts";
+import { deliverReply } from "../src/reply-delivery.ts";
 
 const debounceMs = 1000;
 
@@ -46,6 +47,7 @@ interface Harness {
   directory: string;
   loop: QueueLoop;
   workspace: Workspace;
+  capabilities: AgentCapabilities;
   download: ReturnType<typeof vi.fn>;
   setAgent(agent: Agent | undefined): void;
 }
@@ -60,17 +62,20 @@ function createHarness(agent: Agent | undefined, overrides: Partial<DispatchSett
     fileName: `${encodeURIComponent(url)}.png`,
   }));
   const workspace = createWorkspace(agentCwd, { download });
+  const capabilities = createAgentCapabilities();
   let current = agent;
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger;
   const loop = createQueueLoop({
     settings: { debounce_ms: debounceMs, max_queue: 10, preprocess_group_media: true, ...overrides },
     getAgent: () => current,
     workspace,
+    capabilities,
     logger,
   });
   const harness: Harness = {
     loop,
     workspace,
+    capabilities,
     download,
     setAgent(next) {
       current = next;
@@ -105,6 +110,22 @@ function setupTimers() {
 
 const agentRun = vi.fn<Agent["run"]>(async () => undefined);
 const agent: Agent = { name: "测试", run: agentRun };
+
+describe("回复交付", () => {
+  setupTimers();
+
+  test("将同一个能力注册表传给回复交付", async () => {
+    const output = { groups: [["你好"]] };
+    const { loop, capabilities } = createHarness({ run: async ({ onReply }) => onReply(output) });
+    const ctx = createContext("private");
+    loop.getBot("private:reply").enqueue(createTextMessage("在吗", true), ctx);
+
+    await advanceTriggerLoop();
+
+    expect(deliverReply).toHaveBeenCalledExactlyOnceWith(output, ctx, expect.objectContaining({ capabilities }));
+    expect(vi.mocked(deliverReply).mock.lastCall?.[2].capabilities).toBe(capabilities);
+  });
+});
 
 describe("群聊媒体预处理", () => {
   setupTimers();

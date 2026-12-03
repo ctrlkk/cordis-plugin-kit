@@ -64,18 +64,20 @@ test("文件不存在或下载失败时，不返回待发送媒体", async () =>
   ).resolves.toBeUndefined();
 });
 
-test("贴纸从工作区贴纸库按名称解析，不存在或名称非法时回退原文", async () => {
+test("按已解析路径打开贴纸，文件不存在时不返回待发送媒体", async () => {
   const directory = await createWorkspaceDir();
   const workspace = createWorkspace(join(directory, "workspace"));
   const media = createReplyMedia(workspace);
-  await mkdir(workspace.stickersDir, { recursive: true });
-  const stickerPath = join(workspace.stickersDir, "开心.webp").replaceAll("\\", "/");
+  await mkdir(workspace.root, { recursive: true });
+  const stickerPath = join(workspace.root, "开心.webp").replaceAll("\\", "/");
   await writeFile(stickerPath, "sticker");
 
-  const opened = await media.openMedia({ type: "sticker", name: "开心", raw: "[开心]" });
+  const opened = await media.openMedia({ type: "sticker", href: stickerPath, raw: "[开心]", alt: "开心" });
   expect(opened).toMatchObject({ filePath: stickerPath, fileName: "开心.webp", file: { type: "image/webp" } });
-  await expect(media.openMedia({ type: "sticker", name: "不存在", raw: "[不存在]" })).resolves.toBeUndefined();
-  await expect(media.openMedia({ type: "sticker", name: "x", raw: "[x]" })).resolves.toBeUndefined();
+  await expect(
+    media.openMedia({ type: "sticker", href: `${workspace.root}/不存在.webp`, raw: "[不存在]", alt: "不存在" }),
+  ).resolves.toBeUndefined();
+  await expect(media.openMedia({ type: "sticker", href: "", raw: "[x]", alt: "x" })).resolves.toBeUndefined();
 });
 
 test("并发下载同一资源共享结果，失败后可以重试", async () => {

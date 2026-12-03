@@ -1,0 +1,5 @@
+{
+  "id": "jm-tools",
+  "name": "JM 工具",
+  "description": "为 Agent 提供 jm_search（搜索专辑/车号直达）、jm_album（专辑详情与章节列表）、jm_random（随机专辑）、jm_recommend（日/周/月热门排行）与 jm_download（下载章节图片并还原打乱排版）五个工具；可在 WebUI 中配置账号（登录后可访问会员内容）与 API/图片域名。"
+}

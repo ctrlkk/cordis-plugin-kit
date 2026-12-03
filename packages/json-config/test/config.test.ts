@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { createJsonConfig } from "../src/index.ts";
 
@@ -55,6 +55,18 @@ test.each(['{"queue":', '{"queue":{"capacity":0}}'])("不使用默认值覆盖�
   writeFileSync(options.file, contents);
   expect(() => createJsonConfig(options)).toThrow("配置文件无效");
   expect(readFileSync(options.file, "utf8")).toBe(contents);
+});
+
+test("写入时才创建缺失的目录", () => {
+  const options = configOptions();
+  const file = join(options.directory, "nested", "deep", "config.json");
+  const config = createJsonConfig({ ...options, file });
+
+  expect(config.get()).toEqual({ queue: { capacity: 10 } });
+  expect(existsSync(dirname(file))).toBe(false);
+
+  expect(config.update(() => ({ queue: { capacity: 20 } }))).toEqual({ queue: { capacity: 20 } });
+  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ queue: { capacity: 20 } });
 });
 
 test("写入失败时保留当前配置、移除临时文件，并允许重试", () => {

@@ -1,0 +1,5 @@
+{
+  "id": "reverse-image-tools",
+  "name": "以图搜图",
+  "description": "为 Agent 提供 reverse_image_search 工具：基于火山引擎豆包搜索（SearchType=visual）在公开互联网上检索图片的网页出处与视觉相似图片，支持本地文件 Base64 直传与公网 URL；API Key 在 WebUI 中配置。"
+}
