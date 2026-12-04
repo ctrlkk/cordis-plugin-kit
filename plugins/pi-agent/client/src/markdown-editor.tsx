@@ -54,8 +54,10 @@ export function MarkdownEditor({ defaultValue, placeholder, disabled = false, on
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [editingCompartment] = useState(() => new Compartment());
+  const initialConfigRef = useRef({ defaultValue, placeholder, disabled, editingCompartment });
 
   useEffect(() => {
+    const { defaultValue, placeholder, disabled, editingCompartment } = initialConfigRef.current;
     const view = new EditorView({
       parent: hostRef.current as HTMLElement,
       state: EditorState.create({

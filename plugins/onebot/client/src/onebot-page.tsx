@@ -333,7 +333,7 @@ export function OneBotPage({ apiBase, meta, navigate }: SlotProps) {
                   官方仓库已下架；请填写仍提供 {data.snowluma_version} 发行包的 GitHub 完整链接，留空则使用默认镜像
                   https://github.com/TomyJan/SnowLuma。更换仓库不会自动替换已经安装的发行包。
                 </p>
-                <div className="channel-panel is-warn" role="group" aria-label="协议同意">
+                <section className="channel-panel is-warn" aria-label="协议同意">
                   <p className="muted">
                     内置模式会下载非官方工具 SnowLuma 并注入 QQ 客户端，可能带来账号风险。启用前请阅读并同意：
                     <a
@@ -362,7 +362,7 @@ export function OneBotPage({ apiBase, meta, navigate }: SlotProps) {
                     />
                     <span>我已阅读并同意 EULA 与隐私政策</span>
                   </label>
-                </div>
+                </section>
                 <div className="channel-grid">
                   <Field label="QQ 号（可选）">
                     <Input

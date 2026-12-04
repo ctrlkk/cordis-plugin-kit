@@ -25,7 +25,9 @@ function systemTheme(): ThemeMode {
  */
 function pinTheme(mode: ThemeMode) {
   document.documentElement.dataset.theme = mode;
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][media]').forEach((meta) => meta.remove());
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][media]').forEach((meta) => {
+    meta.remove();
+  });
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");

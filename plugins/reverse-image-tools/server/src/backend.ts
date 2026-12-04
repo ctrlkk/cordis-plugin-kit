@@ -110,7 +110,7 @@ async function resolveImageInput(workspace: Workspace, raw: string): Promise<Ima
   // 本地路径：支持绝对路径与相对工作区根目录的路径。
   const candidates = [trimmed, join(workspace.root, trimmed)];
   for (const candidate of candidates) {
-    let info;
+    let info: Awaited<ReturnType<typeof stat>>;
     try {
       info = await stat(candidate);
     } catch {

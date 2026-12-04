@@ -132,7 +132,6 @@ function createRunInput(overrides: Partial<AgentRunInput> = {}): AgentRunInput {
 }
 
 test("在工具循环边界用同一会话的下一次 prompt 接收新消息，回复按片段交给渠道", async () => {
-  const input: AgentInput = { messages: [] };
   const steering: AgentInput = {
     messages: [{ sender: { id: "1", nickname: "用户" }, time: new Date(), content: [{ type: "text", text: "追加" }] }],
   };

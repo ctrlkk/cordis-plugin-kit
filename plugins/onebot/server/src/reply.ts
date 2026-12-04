@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { ChannelPart, ChannelReplyContext, UnifiedInboundMessage } from "message-contract";
+import type { ChannelPart, UnifiedInboundMessage } from "message-contract";
 import { INLINE_MEDIA_LIMIT, type ReplyMedia } from "message-kit";
 import type {
   OneBotClient,

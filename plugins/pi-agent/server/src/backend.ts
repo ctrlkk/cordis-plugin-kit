@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import type { AgentCapabilities, AgentTools, MessageDispatch, Workspace } from "message-contract";
 import { z } from "zod";
-import type { ModelCheck, PiAgentSettings, PiAgentStatus, RunOutcome } from "../../shared/status.ts";
+import type { ModelCheck, PiAgentStatus } from "../../shared/status.ts";
 import { createPiAgent, readRoleFile } from "./agent.ts";
 import { createBuiltInCapabilities } from "./capabilities/index.ts";
 import { defaults, settingsSchema } from "./config.ts";

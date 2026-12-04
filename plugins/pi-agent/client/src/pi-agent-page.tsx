@@ -141,11 +141,7 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
         }
       />
       {error && <Alert tone="fail">{error}</Alert>}
-      {!data && !error && (
-        <p className="muted" role="status">
-          正在读取 Pi Agent 状态…
-        </p>
-      )}
+      {!data && !error && <output className="muted">正在读取 Pi Agent 状态…</output>}
       {data && (
         <>
           <section className="pi-card" aria-labelledby="pi-status-title">

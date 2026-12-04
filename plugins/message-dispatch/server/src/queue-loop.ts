@@ -80,7 +80,7 @@ function createMediaProcessor(workspace: Workspace, logger: Logger) {
               return await workspace.downloadToCache(url, { limit: 5 * 1024 * 1024 });
             }
             return null;
-          } catch (error) {
+          } catch {
             logger.error("下载失败", { event: "media.download.failed", url, kind });
             return null;
           }
@@ -147,7 +147,7 @@ function conciseErrorMessage(error: unknown): string {
 async function notifyProcessingError(logger: Logger, ctx: ChannelReplyContext, error: unknown) {
   try {
     await ctx.reply([`处理失败：${conciseErrorMessage(error)}`]);
-  } catch (replyError) {
+  } catch {
     logger.error("发送错误反馈失败", { event: "error.reply.failed" });
   }
 }

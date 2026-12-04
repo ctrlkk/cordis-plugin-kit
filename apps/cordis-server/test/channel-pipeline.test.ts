@@ -140,7 +140,7 @@ test("宿主发现并启动三个插件，各自注册了 API", async () => {
   const plugins = (Array.isArray(result) ? result : []) as HostSnapshot["plugins"];
   const states = Object.fromEntries(plugins.map((plugin) => [plugin.id, plugin]));
   expect(states["message-dispatch"]).toMatchObject({ name: "消息调度", state: "ACTIVE", enabled: true });
-  expect(states["qqbot"]).toMatchObject({ name: "QQ Bot", state: "ACTIVE", enabled: true });
+  expect(states.qqbot).toMatchObject({ name: "QQ Bot", state: "ACTIVE", enabled: true });
   expect(states["pi-agent"]).toMatchObject({ name: "Pi Agent", state: "ACTIVE", enabled: true });
   for (const plugin of plugins) expect(plugin.error).toBeUndefined();
 });

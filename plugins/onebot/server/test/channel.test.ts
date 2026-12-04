@@ -47,7 +47,7 @@ function createHarness(initial: Partial<SnowLumaSettings> = {}, withDispatch = t
   const getLoginInfo = vi
     .spyOn(OneBotClient.prototype, "getLoginInfo")
     .mockResolvedValue({ user_id: 10000, nickname: "机器人" } as never);
-  const onMessage = vi.spyOn(OneBotClient.prototype, "onMessage").mockImplementation((handler) => {
+  vi.spyOn(OneBotClient.prototype, "onMessage").mockImplementation((handler) => {
     messageHandlers.push(handler as never);
     return () => {};
   });

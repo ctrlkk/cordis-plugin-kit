@@ -164,10 +164,10 @@ function PulsePageBody({ apiBase }: { apiBase: string }) {
       </div>
       {error && <Alert tone="fail">{error}</Alert>}
       {loading && (
-        <p className="muted" role="status">
+        <output className="muted">
           <Spinner label="正在连接运行脉搏" />
           正在连接运行脉搏…
-        </p>
+        </output>
       )}
       {pulse && (
         <dl className="metric-grid" aria-label="插件运行状态">

@@ -50,7 +50,7 @@ export interface PiAgentOptions {
   onRun?: (result: { outcome: RunOutcome; durationMs: number }) => void;
 }
 
-function buildCapabilitiesPrompt(workspaceRoot: string) {
+function buildCapabilitiesPrompt() {
   return `<capabilities>
 ## 提及
 - 你可以直接使用 @昵称 提及当前会话中出现过的用户；当昵称重复时，最近与你交互的用户会被提及。
@@ -84,7 +84,7 @@ export function createPiAgent(options: PiAgentOptions): Agent {
       const settings = options.getSettings();
       const agentDir = options.piDir;
       const role = await options.role();
-      const system = ["<role>", role.trim(), "</role>", buildCapabilitiesPrompt(workspace.root).trim()].join("\n");
+      const system = ["<role>", role.trim(), "</role>", buildCapabilitiesPrompt().trim()].join("\n");
 
       const { modelRuntime, model } = await createConfiguredModelRuntime(settings.model, {
         models: `${agentDir}/models.json`,

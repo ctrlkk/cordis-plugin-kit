@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  type ModelSelection,
-  type PiAgentSettings,
-  type SplitterSettings,
-  thinkingLevels,
-} from "../../shared/status.ts";
+import { type PiAgentSettings, thinkingLevels } from "../../shared/status.ts";
 
 const modelSchema = z.object({
   provider: z.string().trim().min(1).max(128),

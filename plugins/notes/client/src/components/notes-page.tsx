@@ -129,10 +129,10 @@ function NotesPageBody({ apiBase }: { apiBase: string }) {
       {error && <Alert tone="fail">{error}</Alert>}
       <div aria-busy={loading}>
         {loading && (
-          <p className="notes-loading" role="status">
+          <output className="notes-loading">
             <Spinner label="正在读取便签" />
             正在读取便签…
-          </p>
+          </output>
         )}
         {!loading && !error && notes.length === 0 && (
           <EmptyState title="还没有便签">写下第一条想法吧，内容保存在本地。</EmptyState>

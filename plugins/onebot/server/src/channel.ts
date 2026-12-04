@@ -1,5 +1,5 @@
 import type { Logger } from "@deepseek-ai/cordis";
-import type { Bot, ChannelReplyContext, PendingMessage } from "message-contract";
+import type { ChannelReplyContext, PendingMessage } from "message-contract";
 import { handleCommand } from "message-kit";
 import { OneBotClient, type OneBotEventContext, type OneBotMessageEvent } from "onebot";
 import type { OneBotRuntime } from "../../shared/status.ts";

@@ -27,15 +27,18 @@ export function createCodexAuth(dataDir: string, externalPath?: string) {
   let loggingOut = false;
 
   function getRuntime() {
-    return (runtime ??= ModelRuntime.create({
-      authPath,
-      modelsPath: null,
-      refreshOnCreate: false,
-      allowModelNetwork: false,
-    }).catch((error) => {
-      runtime = undefined;
-      throw error;
-    }));
+    if (!runtime) {
+      runtime = ModelRuntime.create({
+        authPath,
+        modelsPath: null,
+        refreshOnCreate: false,
+        allowModelNetwork: false,
+      }).catch((error) => {
+        runtime = undefined;
+        throw error;
+      });
+    }
+    return runtime;
   }
 
   async function hasOAuth(signal: AbortSignal): Promise<boolean> {

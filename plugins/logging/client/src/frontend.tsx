@@ -89,10 +89,10 @@ function LoggingPage({ apiBase, meta, navigate }: SlotProps) {
       </div>
       {error && <Alert tone="fail">{error}</Alert>}
       {loading ? (
-        <p className="log-loading" role="status">
+        <output className="log-loading">
           <Spinner label="正在读取日志" />
           正在读取日志…
-        </p>
+        </output>
       ) : !error && entries.length === 0 ? (
         <EmptyState title="没有符合条件的日志">调整来源或等级筛选后，新日志会自动出现在这里。</EmptyState>
       ) : (

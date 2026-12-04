@@ -1,4 +1,3 @@
-import type { ChannelReplyContext } from "./channel.ts";
 import type { ReplyOutput } from "./parts.ts";
 
 /** 已准备好交给 Agent 的一批用户消息，不包含队列调度状态。 */

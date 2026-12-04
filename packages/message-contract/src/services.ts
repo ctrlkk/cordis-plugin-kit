@@ -1,3 +1,4 @@
+// biome-ignore lint/correctness/noUnusedImports: Required for the Cordis module augmentation below.
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "./agent.ts";
 import type { ChannelReplyContext } from "./channel.ts";

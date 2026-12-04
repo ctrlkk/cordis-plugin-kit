@@ -115,9 +115,7 @@ export function JmPage({ apiBase, meta, navigate }: SlotProps) {
               </div>
               <p className="muted">部分专辑与更高清晰度需要登录后才能访问；账号保存在本地插件数据目录。</p>
             </div>
-            <span className={data.logged_in ? "jm-login-ok" : "muted"} role="status">
-              {loginLabel}
-            </span>
+            <output className={data.logged_in ? "jm-login-ok" : "muted"}>{loginLabel}</output>
           </div>
           <div className="channel-card-body">
             <Field label="用户名（可选）" htmlFor="jm-username">

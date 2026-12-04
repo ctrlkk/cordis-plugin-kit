@@ -86,7 +86,12 @@ test("并发下载同一资源共享结果，失败后可以重试", async () =>
   let finish!: (response: Response) => void;
   const fetch = vi
     .fn<typeof globalThis.fetch>()
-    .mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    )
     .mockImplementation(async () => new Response("first", { headers: { "content-type": "text/plain" } }));
   vi.stubGlobal("fetch", fetch);
 

@@ -1,4 +1,3 @@
-import type { AgentInput } from "message-contract";
 import { dayjs } from "message-kit";
 import { expect, test } from "vitest";
 import { renderPiInput } from "../src/pi-input.ts";

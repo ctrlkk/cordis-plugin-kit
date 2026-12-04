@@ -49,7 +49,7 @@ export async function videoThumbnail(video: Blob, logger: Logger): Promise<strin
       }
     }
     logger.warn("无法提取视频封面，视频将不带封面发送", { event: "video.thumb.failed" });
-  } catch (error) {
+  } catch {
     logger.warn("提取视频封面失败，视频将不带封面发送", { event: "video.thumb.failed" });
   } finally {
     if (directory) {

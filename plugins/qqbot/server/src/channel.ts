@@ -161,14 +161,14 @@ export function createQQBotChannel(options: QQBotChannelOptions) {
         setTyping: async () => {
           try {
             return await client.setTyping(inbound);
-          } catch (error) {
+          } catch {
             logger.debug("设置 QQ Bot 输入状态失败", { event: "typing.failed", messageId: inbound.messageId });
             return () => {};
           }
         },
       };
       dispatch.getBot(sessionId).enqueue(message, context);
-    } catch (error) {
+    } catch {
       logger.error("QQ Bot 消息解析或入队失败", { event: "message.failed", messageId: inbound.messageId });
     }
   }
