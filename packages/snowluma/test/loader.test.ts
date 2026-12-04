@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, onTestFinished, test, vi } from "vitest";
 import { connectSnowLumaAccount, createEmptyOneBotConfig, createSnowLumaApi, launchSnowLuma } from "snowluma";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { qqProcess, temporaryDirectory } from "./helpers.ts";
 
 // 只模拟 SnowLuma 的 IPC 与 HTTP 外壳，不加载任何原生资源或访问 QQ。

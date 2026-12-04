@@ -1,12 +1,12 @@
 export { createAgentCapabilities } from "./agent-capabilities.ts";
 export { createAgentTools } from "./agent-tools.ts";
-export { composeReply, type ReplySettings } from "./compose-reply.ts";
 export { type CommandContext, handleCommand } from "./command.ts";
+export { composeReply, type ReplySettings } from "./compose-reply.ts";
 export { parseMarkdown, type ReplyRule } from "./markdown.ts";
 export { createReplyMedia, INLINE_MEDIA_LIMIT, type OpenedMedia, type ReplyMedia } from "./reply-media.ts";
 export type { PlainReplyPart } from "./reply-parts.ts";
 export { replyWithSeparateMedia } from "./reply-parts.ts";
-export { cleanMessage, DEFAULT_SPLITTER_CONFIG, splitMessage, type SplitterConfig } from "./splitter.ts";
+export { cleanMessage, DEFAULT_SPLITTER_CONFIG, type SplitterConfig, splitMessage } from "./splitter.ts";
 export { createStickerStore, MAX_STICKER_SIZE, MAX_STICKERS, type Sticker } from "./stickers.ts";
 export { dayjs } from "./time.ts";
 export { createWorkspace, type WorkspaceOptions } from "./workspace.ts";

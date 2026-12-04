@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { startQQBotQrLogin, type QQBotQrCredentials } from "../src/index.ts";
+import { type QQBotQrCredentials, startQQBotQrLogin } from "../src/index.ts";
 
 function bindingResult(key: string) {
   const iv = randomBytes(12);

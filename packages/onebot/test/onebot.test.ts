@@ -1,5 +1,5 @@
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { normalizeMessage, OneBotApiError, OneBotClient, OneBotWebSocketClient } from "onebot";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { FakeWebSocket, flushMicrotasks, mockWebSocket } from "./helpers.ts";
 
 afterEach(() => vi.useRealTimers());

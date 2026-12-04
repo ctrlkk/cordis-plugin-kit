@@ -1,8 +1,8 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
+import { usePluginPolling } from "cordis-plugin-sdk/react";
 import { Alert, Badge, Button, Field, Input, PageHeader, Select, Status } from "cordis-plugin-sdk/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { usePluginPolling } from "cordis-plugin-sdk/react";
-import { thinkingLevels, type ModelCheck, type PiAgentStatus, type RunOutcome } from "../../shared/status.ts";
+import { type ModelCheck, type PiAgentStatus, type RunOutcome, thinkingLevels } from "../../shared/status.ts";
 import { MarkdownEditor } from "./markdown-editor.tsx";
 
 const outcomeLabels: Record<RunOutcome, string> = { completed: "已完成", failed: "失败", aborted: "已中止" };

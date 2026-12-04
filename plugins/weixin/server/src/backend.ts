@@ -4,10 +4,10 @@ import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import { createReplyMedia } from "message-kit";
 import { z } from "zod";
-import { type DispatchAttachment, createWeixinChannel } from "./channel.ts";
+import type { WeixinRuntime, WeixinSnapshot } from "../../shared/status.ts";
+import { createWeixinChannel, type DispatchAttachment } from "./channel.ts";
 import { configSchema, defaults, inputSchema, mergeConfig, type WeixinConfig } from "./config.ts";
 import { createFileSyncBufferStore } from "./sync-buffer-store.ts";
-import type { WeixinRuntime, WeixinSnapshot } from "../../shared/status.ts";
 
 /** 影响连接的配置项；只改管理员时不重启渠道。 */
 function connectionKey(config: WeixinConfig) {

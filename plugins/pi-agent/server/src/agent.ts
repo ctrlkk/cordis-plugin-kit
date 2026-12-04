@@ -1,5 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Logger } from "@deepseek-ai/cordis";
 import {
   type AgentSession,
   createAgentSession,
@@ -7,9 +8,9 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import type { Logger } from "@deepseek-ai/cordis";
 import type { Agent, AgentCapabilities, AgentRunInput, AgentTool, AgentTools, Workspace } from "message-contract";
 import { composeReply, type ReplySettings } from "message-kit";
+import type { PiAgentSettings, RunOutcome } from "../../shared/status.ts";
 import { renderPiInput } from "./pi-input.ts";
 import { createConfiguredModelRuntime } from "./pi-runtime.ts";
 import { createSessionStore } from "./pi-session.ts";
@@ -17,7 +18,6 @@ import { createSystemContextExtension } from "./system-context.ts";
 import { sendFileTool } from "./tools/send-file.ts";
 import { viewImageTool } from "./tools/view-image.ts";
 import { getWorkspaceExtensionPaths } from "./workspace-extensions.ts";
-import type { PiAgentSettings, RunOutcome } from "../../shared/status.ts";
 
 /** 单次用户输入内允许的最大工具循环数，防止失控的 Agent 无限调用工具。 */
 const MAX_STEPS_PER_PROMPT = 100;

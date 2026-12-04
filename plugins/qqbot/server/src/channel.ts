@@ -5,8 +5,8 @@ import {
   handleCommand,
   INLINE_MEDIA_LIMIT,
   type PlainReplyPart,
-  replyWithSeparateMedia,
   type ReplyMedia,
+  replyWithSeparateMedia,
 } from "message-kit";
 import {
   QQBotClient,
@@ -16,8 +16,8 @@ import {
   type QQBotQrCredentials,
   startQQBotQrLogin,
 } from "qqbot";
-import type { QQBotConfig } from "./config.ts";
 import type { QQBotRuntime } from "../../shared/status.ts";
+import type { QQBotConfig } from "./config.ts";
 
 /** 调度服务接入后渠道可用的能力：会话入口与回复媒体出口。 */
 export interface DispatchAttachment {

@@ -1,8 +1,8 @@
 import * as Cordis from "@deepseek-ai/cordis";
-import * as CordisUI from "cordis-ui";
 import type { ClientPlugin } from "cordis-plugin-sdk/client";
 import type { PluginInfo } from "cordis-plugin-sdk/protocol";
 import type { SharedModuleName } from "cordis-plugin-sdk/shared-modules";
+import * as CordisUI from "cordis-ui";
 import * as React from "react";
 import * as ReactJSXRuntime from "react/jsx-runtime";
 import * as ReactDOM from "react-dom";

@@ -3,9 +3,9 @@ import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import { createReplyMedia } from "message-kit";
-import { type DispatchAttachment, createQQBotChannel } from "./channel.ts";
-import { configSchema, defaults, inputSchema, mergeConfig, type QQBotConfig } from "./config.ts";
 import type { QQBotRuntime, QQBotSnapshot } from "../../shared/status.ts";
+import { createQQBotChannel, type DispatchAttachment } from "./channel.ts";
+import { configSchema, defaults, inputSchema, mergeConfig, type QQBotConfig } from "./config.ts";
 
 /** 影响连接的配置项；只改管理员时不重连。 */
 function connectionKey(config: QQBotConfig) {

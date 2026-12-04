@@ -1,5 +1,5 @@
-import { createHash, createDecipheriv } from "node:crypto";
-import { mkdir, copyFile } from "node:fs/promises";
+import { createDecipheriv, createHash } from "node:crypto";
+import { copyFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
 import { waitWithSignal } from "utils/abort";
@@ -771,7 +771,7 @@ export async function decodeImage(
 
   for (let i = 0; i < num; i++) {
     let move = Math.floor(height / num);
-    let ySrc = height - move * (i + 1) - over;
+    const ySrc = height - move * (i + 1) - over;
     let yDst = move * i;
     if (i === 0) move += over;
     else yDst += over;

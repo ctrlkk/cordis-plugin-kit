@@ -1,8 +1,8 @@
 import type { Logger } from "@deepseek-ai/cordis";
 import type { ChannelReplyContext, PendingMessage } from "message-contract";
 import type { ReplyMedia } from "message-kit";
-import { WeixinClient, type WeixinCredentials, type WeixinInboundMessage, type WeixinQrLoginEvents } from "weixin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { WeixinClient, type WeixinCredentials, type WeixinInboundMessage, type WeixinQrLoginEvents } from "weixin";
 import type { WeixinRuntime } from "../../shared/status.ts";
 import { createWeixinChannel } from "../src/channel.ts";
 import { defaults, type WeixinConfig } from "../src/config.ts";

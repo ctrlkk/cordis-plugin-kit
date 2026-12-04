@@ -4,10 +4,10 @@ import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import { createReplyMedia } from "message-kit";
 import { DEFAULT_SNOWLUMA_VERSION, normalizeSnowLumaRepo } from "snowluma";
+import type { OneBotRuntime, OneBotSnapshot } from "../../shared/status.ts";
 import type { DispatchAttachment } from "./attachment.ts";
 import { createOneBotChannel } from "./channel.ts";
 import { configSchema, connectionKey, defaults, inputSchema, mergeConfig, type SnowLumaSettings } from "./config.ts";
-import type { OneBotRuntime, OneBotSnapshot } from "../../shared/status.ts";
 
 export default {
   name: "onebot",

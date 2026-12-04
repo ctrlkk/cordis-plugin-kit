@@ -4,8 +4,6 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { zipSync } from "fflate";
-import { c as createTar, Header } from "tar";
-import { expect, test, vi } from "vitest";
 import {
   DEFAULT_SNOWLUMA_REPO,
   downloadSnowLuma,
@@ -13,6 +11,8 @@ import {
   getSnowLumaAssetName,
   normalizeSnowLumaRepo,
 } from "snowluma";
+import { c as createTar, Header } from "tar";
+import { expect, test, vi } from "vitest";
 import { temporaryDirectory } from "./helpers.ts";
 
 const windows = { platform: "win32", arch: "x64" } as const;

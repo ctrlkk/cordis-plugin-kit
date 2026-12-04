@@ -1,8 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@deepseek-ai/cordis";
 import { getSnowLumaProcessUin, type SnowLumaApi, type SnowLumaProcess } from "snowluma";
-import { isQQMainProcess, type QQLaunch } from "./qq-launcher.ts";
 import { SNOWLUMA_LOGIN_TIMEOUT_MS } from "./defaults.ts";
+import { isQQMainProcess, type QQLaunch } from "./qq-launcher.ts";
 
 export interface SnowLumaTargetOptions {
   mode: "launch" | "account";

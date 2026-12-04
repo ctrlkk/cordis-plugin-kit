@@ -2,12 +2,12 @@ import type { Logger } from "@deepseek-ai/cordis";
 import type { Bot, ChannelReplyContext, PendingMessage } from "message-contract";
 import { handleCommand } from "message-kit";
 import { OneBotClient, type OneBotEventContext, type OneBotMessageEvent } from "onebot";
+import type { OneBotRuntime } from "../../shared/status.ts";
+import type { DispatchAttachment } from "./attachment.ts";
 import type { SnowLumaSettings } from "./config.ts";
 import { sendOneBotFile } from "./onebot-file.ts";
 import { createNicknameResolver, guessFileType, parseOneBotMessage, replyOneBot } from "./reply.ts";
-import type { DispatchAttachment } from "./attachment.ts";
 import { openSnowLumaConnection, type SnowLumaConnection } from "./snowluma/snowluma-connection.ts";
-import type { OneBotRuntime } from "../../shared/status.ts";
 
 function isIdInScope(id: string, scope: { mode: "whitelist" | "blacklist"; ids: string[] }): boolean {
   const isInList = scope.ids.includes(id);

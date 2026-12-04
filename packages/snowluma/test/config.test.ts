@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
 import { configureOneBotWebSocket, createEmptyOneBotConfig, getSnowLumaProcessUin } from "snowluma";
+import { expect, test } from "vitest";
 import { qqProcess } from "./helpers.ts";
 
 test("真实进程的 uin=0 应回退到本地识别账号，未知账号不能当作有效账号", () => {

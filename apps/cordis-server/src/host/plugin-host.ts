@@ -4,9 +4,6 @@ import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Context, type Fiber } from "@deepseek-ai/cordis";
 import ConsoleExporter from "@deepseek-ai/cordis-plugin-logger-console";
-import { Hono } from "hono";
-import { type SSEStreamingApi, streamSSE } from "hono/streaming";
-import { z } from "zod";
 import {
   type ClientArtifact,
   clientArtifactFile,
@@ -16,6 +13,9 @@ import {
 } from "cordis-plugin-sdk/artifacts";
 import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import type { HostEvent, HostSnapshot, PluginInfo, PluginManifest } from "cordis-plugin-sdk/protocol";
+import { Hono } from "hono";
+import { type SSEStreamingApi, streamSSE } from "hono/streaming";
+import { z } from "zod";
 import type { HostOptions } from "./types.ts";
 import { WebUIService } from "./webui.ts";
 

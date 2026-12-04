@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
-import type { ChannelReplyContext } from "./channel.ts";
 import type { Agent } from "./agent.ts";
+import type { ChannelReplyContext } from "./channel.ts";
 import type { PendingMessage } from "./message.ts";
 import type { ChannelPart } from "./parts.ts";
 

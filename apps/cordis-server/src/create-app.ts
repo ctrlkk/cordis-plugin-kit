@@ -1,5 +1,5 @@
-import { serveStatic } from "@hono/node-server/serve-static";
 import { join } from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createPluginHost } from "./host/plugin-host.ts";
 import type { ArtifactHostOptions } from "./host/types.ts";
 

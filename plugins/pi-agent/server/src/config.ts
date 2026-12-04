@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
-  thinkingLevels,
   type ModelSelection,
   type PiAgentSettings,
   type SplitterSettings,
+  thinkingLevels,
 } from "../../shared/status.ts";
 
 const modelSchema = z.object({

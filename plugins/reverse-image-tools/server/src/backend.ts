@@ -1,14 +1,14 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { defineTool } from "@earendil-works/pi-coding-agent";
+import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import type { AgentTools, Workspace } from "message-contract";
 import { Type } from "typebox";
 import { applyConfigInput, configDefaults, configInputSchema, configSchema, snapshotOf } from "./config.ts";
-import { DOUBAO_TIMEOUT_MS, doubaoVisualSearch, DoubaoError, MAX_IMAGE_BYTES } from "./doubao.ts";
+import { DOUBAO_TIMEOUT_MS, DoubaoError, doubaoVisualSearch, MAX_IMAGE_BYTES } from "./doubao.ts";
 
 function requestSignal(abortSignal: AbortSignal | undefined, timeout: number) {
   const deadline = AbortSignal.timeout(timeout);

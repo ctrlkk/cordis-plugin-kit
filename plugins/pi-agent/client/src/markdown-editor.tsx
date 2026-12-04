@@ -5,11 +5,11 @@ import { Compartment, EditorState } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
+  placeholder as editorPlaceholder,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
-  placeholder as editorPlaceholder,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useRef, useState } from "react";

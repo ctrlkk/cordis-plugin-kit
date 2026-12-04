@@ -1,7 +1,7 @@
-import type { Logger } from "@deepseek-ai/cordis";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Logger } from "@deepseek-ai/cordis";
 import type { Agent, AgentCapabilities, ChannelReplyContext, PendingMessage, Workspace } from "message-contract";
 import { createAgentCapabilities, createWorkspace } from "message-kit";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";

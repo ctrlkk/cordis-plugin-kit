@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { Logger } from "@deepseek-ai/cordis";
-import { findExecutable } from "./find-executable.ts";
 import { spawn } from "utils/spawn";
+import { findExecutable } from "./find-executable.ts";
 
 /** 提取封面失败时仅记录警告，不影响视频发送。 */
 export async function videoThumbnail(video: Blob, logger: Logger): Promise<string | undefined> {

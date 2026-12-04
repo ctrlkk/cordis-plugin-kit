@@ -5,8 +5,8 @@ import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Readable, Transform, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { extension } from "mime-types";
 import bs58 from "bs58";
+import { extension } from "mime-types";
 
 /**
  * 将Blob对象转换为Data URL格式

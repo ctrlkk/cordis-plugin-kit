@@ -1,6 +1,6 @@
 import type { MessagePart, ReplyOutput } from "message-contract";
 import { parseMarkdown, type ReplyRule } from "./markdown.ts";
-import { cleanMessage, splitMessage, type SplitterConfig } from "./splitter.ts";
+import { cleanMessage, type SplitterConfig, splitMessage } from "./splitter.ts";
 
 export interface ReplySettings {
   /** 是否移除括号旁白。 */

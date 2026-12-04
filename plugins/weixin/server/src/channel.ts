@@ -5,8 +5,8 @@ import {
   handleCommand,
   INLINE_MEDIA_LIMIT,
   type PlainReplyPart,
-  replyWithSeparateMedia,
   type ReplyMedia,
+  replyWithSeparateMedia,
 } from "message-kit";
 import {
   loginWithQr,
@@ -17,8 +17,8 @@ import {
   type WeixinInboundSegment,
   type WeixinSyncBufferStore,
 } from "weixin";
-import type { WeixinConfig } from "./config.ts";
 import type { WeixinRuntime } from "../../shared/status.ts";
+import type { WeixinConfig } from "./config.ts";
 
 /** 调度服务接入后渠道可用的能力：会话入口与回复媒体出口。 */
 export interface DispatchAttachment {

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { type KeyboardEvent, useState } from "react";
 
 /** 按换行、逗号（中英文）分隔成去重、去空的列表。 */
 export function textToList(value: string) {

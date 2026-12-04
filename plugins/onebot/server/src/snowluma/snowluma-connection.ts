@@ -1,11 +1,11 @@
 import type { Logger } from "@deepseek-ai/cordis";
 import { connectSnowLumaAccount, ensureSnowLuma, launchSnowLuma, SnowLumaApiError, type SnowLumaExit } from "snowluma";
 import type { SnowLumaSettings } from "../config.ts";
-import { findQQExecutable } from "./qq-discovery.ts";
-import { launchQQ, type QQLaunch } from "./qq-launcher.ts";
 import { ensureSnowLumaConsent } from "./consent.ts";
 import { prepareSnowLumaCredentials } from "./credentials.ts";
 import { SNOWLUMA_LOGIN_TIMEOUT_MS, SNOWLUMA_PASSWORD_ENV } from "./defaults.ts";
+import { findQQExecutable } from "./qq-discovery.ts";
+import { launchQQ, type QQLaunch } from "./qq-launcher.ts";
 import { resolveSnowLumaTarget } from "./snowluma-target.ts";
 
 export type SnowLumaConnection = {

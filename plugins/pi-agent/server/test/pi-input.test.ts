@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
 import type { AgentInput } from "message-contract";
 import { dayjs } from "message-kit";
+import { expect, test } from "vitest";
 import { renderPiInput } from "../src/pi-input.ts";
 
 test("保留消息结构、媒体占位和引用身份，并转义属性", () => {

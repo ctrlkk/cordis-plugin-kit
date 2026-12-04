@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { Logger } from "@deepseek-ai/cordis";
-import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { defineTool } from "@earendil-works/pi-coding-agent";
+import type { BackendPlugin } from "cordis-plugin-sdk/host";
 import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import type { AgentTools, Workspace } from "message-contract";
@@ -9,8 +9,8 @@ import { Type } from "typebox";
 import { z } from "zod";
 import type { PixivSnapshot } from "../../shared/config.ts";
 import { applyConfigInput, configDefaults, configInputSchema, configSchema, snapshotOf } from "./config.ts";
-import { MAX_UGOIRA_ZIP_BYTES, PIXIV_ORIGIN, PixivClient, PixivError, RANKING_MODES } from "./pixiv.ts";
 import type { RankingMode } from "./pixiv.ts";
+import { MAX_UGOIRA_ZIP_BYTES, PIXIV_ORIGIN, PixivClient, PixivError, RANKING_MODES } from "./pixiv.ts";
 
 function requestSignal(abortSignal: AbortSignal | undefined, timeout: number) {
   const deadline = AbortSignal.timeout(timeout);
