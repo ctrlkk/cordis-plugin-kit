@@ -14,8 +14,8 @@
     "build:web": "pnpm --recursive --filter cordis-web... build",
     "build:server": "pnpm --recursive --filter cordis-server... build",
     "start": "pnpm --filter cordis-server start --web-dir ../cordis-web/dist",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "check": "biome check .",
+    "check:write": "biome check --write .",
     "test": "vitest run",
     "typecheck": "pnpm --filter cordis-ui build && pnpm --filter cordis-plugin-sdk build && pnpm --filter \"./packages/**\" run --if-present typecheck && pnpm --filter cordis-web typecheck && pnpm --filter cordis-server typecheck && pnpm --workspace-concurrency 1 --filter \"./plugins/**\" typecheck"
   },
