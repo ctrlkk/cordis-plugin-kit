@@ -178,22 +178,6 @@
   background: transparent;
 }
 .pi-entry.pi-entry-meta .pi-entry-role { color: var(--text-2); font-weight: 500; }
-.pi-details.pi-details-meta > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 2px 4px;
-  margin: -2px -4px;
-  border-radius: var(--radius);
-  color: var(--text-2);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.pi-details.pi-details-meta > summary:hover { background: var(--surface-hover); color: var(--text); }
-.pi-details.pi-details-meta .pi-entry-head { flex: 1 1 auto; }
-.pi-details.pi-details-meta > summary .pi-chevron { margin-left: 2px; }
 
 .pi-entry-head {
   display: flex;
@@ -226,43 +210,47 @@
 
 .pi-load-more { display: flex; justify-content: center; margin-top: var(--space-4); }
 
-/* ---------- 折叠块：思考 / 工具调用 / 原始记录 ---------- */
+/* ---------- 折叠块：元事件 / 思考 / 工具调用 / 原始记录 ---------- */
 
-.pi-details > summary {
-  display: inline-flex;
+.pi-session-details { min-width: 0; }
+
+.pi-session-details > summary {
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  width: fit-content;
-  padding: 2px 8px;
-  margin-left: -8px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius);
   color: var(--text-2);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
   cursor: pointer;
   user-select: none;
   list-style: none;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.pi-details > summary::-webkit-details-marker { display: none; }
-.pi-details > summary:hover { background: var(--surface-hover); color: var(--text); }
-.pi-details > summary b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+.pi-session-details > summary::-webkit-details-marker { display: none; }
+.pi-session-details > summary:hover { background: var(--surface-hover); color: var(--text); }
+.pi-session-details > summary > span { min-width: 0; }
+.pi-session-details > summary b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+.pi-session-details[data-kind="meta"] > summary { font-size: var(--text-xs); }
+.pi-session-details[data-kind="meta"] .pi-entry-head { flex: 1 1 auto; }
 
-.pi-chevron {
+.pi-session-chevron {
   flex: 0 0 auto;
   opacity: 0.7;
   transition: transform 0.15s ease;
 }
-.pi-details[open] > summary .pi-chevron { transform: rotate(90deg); opacity: 1; }
+.pi-session-details[open] > summary .pi-session-chevron { transform: rotate(90deg); opacity: 1; }
 
-.pi-details.pi-thinking > summary { color: rgb(139, 109, 255); }
-.pi-details.pi-thinking > summary:hover { background: color-mix(in srgb, rgb(139, 109, 255) 12%, transparent); color: rgb(139, 109, 255); }
-.pi-details.pi-toolcall > summary { color: rgb(32, 168, 166); }
-.pi-details.pi-toolcall > summary:hover { background: color-mix(in srgb, rgb(32, 168, 166) 12%, transparent); color: rgb(32, 168, 166); }
-.pi-details.pi-toolcall > summary b { color: inherit; }
-.pi-details.pi-raw > summary { color: var(--text-3); }
+.pi-session-details[data-kind="thinking"] > summary { color: rgb(139, 109, 255); }
+.pi-session-details[data-kind="thinking"] > summary:hover { background: color-mix(in srgb, rgb(139, 109, 255) 12%, transparent); }
+.pi-session-details[data-kind="toolcall"] > summary { color: rgb(32, 168, 166); }
+.pi-session-details[data-kind="toolcall"] > summary:hover { background: color-mix(in srgb, rgb(32, 168, 166) 12%, transparent); }
+.pi-session-details[data-kind="toolcall"] > summary b { color: inherit; }
+.pi-session-details[data-kind="raw"] > summary:not(:hover) { color: var(--text-3); }
 
-.pi-details pre,
-.pi-details-body {
+.pi-session-details pre,
+.pi-session-details-body {
   margin: var(--space-1) 0 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
@@ -275,10 +263,10 @@
   max-height: 360px;
   overflow: auto;
 }
-.pi-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.pi-details-body { font-family: inherit; }
-.pi-details.pi-thinking pre,
-.pi-details.pi-thinking .pi-details-body { border-color: color-mix(in srgb, rgb(139, 109, 255) 30%, var(--border)); }
+.pi-session-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pi-session-details-body { font-family: inherit; }
+.pi-session-details[data-kind="thinking"] pre,
+.pi-session-details[data-kind="thinking"] .pi-session-details-body { border-color: color-mix(in srgb, rgb(139, 109, 255) 30%, var(--border)); }
 
 /* ---------- Markdown 正文 ---------- */
 

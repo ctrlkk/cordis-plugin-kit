@@ -457,7 +457,7 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
 function ChevronIcon() {
   return (
     <svg
-      className="pi-chevron"
+      className="pi-session-chevron"
       width="12"
       height="12"
       viewBox="0 0 24 24"
@@ -482,7 +482,7 @@ function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiM
   const label = typeLabels[String(data.type)] ?? String(data.type);
   return (
     <div className="pi-entry pi-entry-meta">
-      <details className="pi-details pi-details-meta">
+      <details className="pi-session-details" data-kind="meta">
         <summary>
           <span className="pi-entry-head">
             <span className="pi-entry-role">{label}</span>
@@ -542,10 +542,10 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
             已移除：{systemSectionLabels[name] ?? name}
           </p>
         ) : (
-          <details key={name} className="pi-details">
+          <details key={name} className="pi-session-details">
             <summary>
               <ChevronIcon />
-              {systemSectionLabels[name] ?? name}
+              <span>{systemSectionLabels[name] ?? name}</span>
             </summary>
             <pre>{section}</pre>
           </details>
@@ -561,12 +561,12 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
   }
   if (block.type === "thinking" && typeof block.thinking === "string") {
     return (
-      <details className="pi-details pi-thinking">
+      <details className="pi-session-details" data-kind="thinking">
         <summary>
           <ChevronIcon />
-          思考过程
+          <span>思考过程</span>
         </summary>
-        <div className="pi-details-body">
+        <div className="pi-session-details-body">
           <Markdown text={block.thinking} />
         </div>
       </details>
@@ -574,20 +574,22 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
   }
   if (block.type === "toolCall") {
     return (
-      <details className="pi-details pi-toolcall">
+      <details className="pi-session-details" data-kind="toolcall">
         <summary>
           <ChevronIcon />
-          工具调用<b>{block.name ?? "未知"}</b>
+          <span>
+            工具调用 <b>{block.name ?? "未知"}</b>
+          </span>
         </summary>
         <pre>{JSON.stringify(block.arguments ?? {}, null, 2)}</pre>
       </details>
     );
   }
   return (
-    <details className="pi-details pi-raw">
+    <details className="pi-session-details" data-kind="raw">
       <summary>
         <ChevronIcon />
-        {block.type ?? "未知类型"}
+        <span>{block.type ?? "未知类型"}</span>
       </summary>
       <pre>{JSON.stringify(block, null, 2)}</pre>
     </details>

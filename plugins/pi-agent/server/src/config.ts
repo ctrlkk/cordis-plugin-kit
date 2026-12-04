@@ -1,17 +1,23 @@
 import { z } from "zod";
-import { type PiAgentSettings, thinkingLevels } from "../../shared/status.ts";
+import {
+  modelTextMaxLength,
+  type PiAgentSettings,
+  splitterMax,
+  splitterMin,
+  thinkingLevels,
+} from "../../shared/status.ts";
 
 const modelSchema = z.object({
-  provider: z.string().trim().min(1).max(128),
-  id: z.string().trim().min(1).max(128),
+  provider: z.string().trim().min(1).max(modelTextMaxLength),
+  id: z.string().trim().min(1).max(modelTextMaxLength),
   thinking_level: z.enum(thinkingLevels),
 });
 
 const splitterSchema = z.object({
   enable: z.boolean(),
-  max_length: z.number().int().min(1).max(100_000),
-  max_sentence_num: z.number().int().min(1).max(1000),
-  max_split_num: z.number().int().min(1).max(100),
+  max_length: z.number().int().min(splitterMin).max(splitterMax.max_length),
+  max_sentence_num: z.number().int().min(splitterMin).max(splitterMax.max_sentence_num),
+  max_split_num: z.number().int().min(splitterMin).max(splitterMax.max_split_num),
   remove_bracketed_narration: z.boolean(),
 });
 

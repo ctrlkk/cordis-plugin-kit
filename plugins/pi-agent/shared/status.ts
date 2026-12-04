@@ -1,4 +1,7 @@
 export const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export const modelTextMaxLength = 128;
+export const splitterMin = 1;
+export const splitterMax = { max_length: 100_000, max_sentence_num: 1000, max_split_num: 100 } as const;
 
 export type ThinkingLevel = (typeof thinkingLevels)[number];
 

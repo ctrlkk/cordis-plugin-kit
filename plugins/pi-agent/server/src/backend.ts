@@ -189,7 +189,14 @@ export default {
       });
       // 模型与拆分设置在每轮运行时读取，只有启用状态变化才需要重新注册。
       if (before.enabled !== next.enabled) applyRegistration();
-      if (next.enabled && JSON.stringify(before.model) !== JSON.stringify(next.model)) void checkModel();
+      const modelChanged = before.model.provider !== next.model.provider || before.model.id !== next.model.id;
+      if (next.enabled && (!before.enabled || modelChanged)) {
+        void checkModel();
+      } else if (modelChanged) {
+        // 已保存的模型变更后，旧检查结果不能继续代表当前模型。
+        checkToken++;
+        modelCheck = { status: "unchecked" };
+      }
       return c.json(await snapshot());
     });
     app.put("/role", async (c) => {
