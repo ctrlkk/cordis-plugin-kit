@@ -1,97 +1,49 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import {
   Alert,
+  Badge,
   Button,
   EmptyState,
   Field,
   Input,
   PageHeader,
+  Select,
   Spinner,
   ToastProvider,
   useToast,
 } from "cordis-plugin-sdk/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionDetail, SessionEntryPayload, SessionSummary, SessionsSnapshot } from "../../../shared/types.ts";
+import { Markdown } from "../markdown.tsx";
+import {
+  type ContentBlock,
+  contentBlocks,
+  formatBytes,
+  formatCount,
+  formatRelative,
+  formatTime,
+  messageOf,
+  type PiMessage,
+  roleLabels,
+  type SortKey,
+  sortOptions,
+  systemSectionLabels,
+  typeLabels,
+  usageParts,
+} from "../session-format.ts";
 
-const roleLabels: Record<string, string> = {
-  user: "用户",
-  assistant: "助手",
-  system: "系统",
-  toolResult: "工具结果",
-};
-
-const typeLabels: Record<string, string> = {
-  session_info: "会话信息",
-  model_change: "模型切换",
-  thinking_level_change: "思考等级",
-  custom_message: "自定义消息",
-  compact: "上下文压缩",
-};
-
-const systemSectionLabels: Record<string, string> = {
-  current_date: "当前日期",
-  sticker_library: "贴纸库",
-  long_term_memory: "长期记忆",
-};
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
-function formatTime(value: string): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN");
-}
-
-interface ContentBlock {
-  type?: string;
-  text?: string;
-  thinking?: string;
-  name?: string;
-  arguments?: unknown;
-  [key: string]: unknown;
-}
-
-interface PiMessage {
-  role?: string;
-  content?: string | ContentBlock[];
-  sections?: Record<string, string | null>;
-  model?: string;
-  provider?: string;
-  usage?: Record<string, number>;
-  stopReason?: string;
-  errorMessage?: string;
-}
-
-function messageOf(entry: SessionEntryPayload): PiMessage | null {
-  const message = (entry.data as { message?: unknown }).message;
-  return message && typeof message === "object" ? (message as PiMessage) : null;
-}
-
-/** 从 token 用量里挑出值得展示的字段。 */
-function usageText(usage: Record<string, number> | undefined): string {
-  if (!usage) return "";
-  const parts: string[] = [];
-  if (usage.input) parts.push(`输入 ${usage.input}`);
-  if (typeof usage.cacheRead === "number") parts.push(`缓存命中 ${usage.cacheRead}`);
-  if (usage.output) parts.push(`输出 ${usage.output}`);
-  if (usage.totalTokens) parts.push(`共 ${usage.totalTokens}`);
-  return parts.join(" · ");
-}
+/** 时间线默认渲染的条目数；超出部分按需追加，避免长会话首屏卡顿。 */
+const TIMELINE_STEP = 60;
 
 export function SessionsPage({ apiBase, meta, navigate }: SlotProps) {
   return (
     <ToastProvider>
-      <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
-      <SessionsPageBody apiBase={apiBase} />
+      <SessionsPageBody apiBase={apiBase} meta={meta} navigate={navigate} />
     </ToastProvider>
   );
 }
 
-function SessionsPageBody({ apiBase }: { apiBase: string }) {
+function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase" | "meta" | "navigate">) {
   const toast = useToast();
   const [snapshot, setSnapshot] = useState<SessionsSnapshot | null>(null);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
@@ -101,6 +53,9 @@ function SessionsPageBody({ apiBase }: { apiBase: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("recent");
+  /** 打开详情的请求序号：丢弃过期的响应，避免快速连点时旧结果覆盖新结果。 */
+  const detailRequest = useRef(0);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -152,152 +107,390 @@ function SessionsPageBody({ apiBase }: { apiBase: string }) {
   }
 
   async function openSession(summary: SessionSummary) {
+    const request = ++detailRequest.current;
     setDetailLoading(true);
     setDetailError("");
     try {
       const response = await fetch(`${apiBase}/session/${encodeURIComponent(summary.file)}`);
       const data = await response.json();
       if (!response.ok) throw new Error((data as { error?: string }).error ?? "读取会话文件失败。");
-      setDetail(data as SessionDetail);
+      if (request === detailRequest.current) setDetail(data as SessionDetail);
     } catch (err) {
-      setDetailError(err instanceof Error ? err.message : "读取会话文件失败。");
+      if (request === detailRequest.current) {
+        setDetailError(err instanceof Error ? err.message : "读取会话文件失败。");
+      }
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }
 
-  if (detail) {
-    return (
-      <section className="plugin-page" aria-label="Pi 会话详情">
-        <div className="page-actions">
-          <Button variant="secondary" onClick={() => setDetail(null)}>
-            返回列表
-          </Button>
-        </div>
-        {detailError && <Alert tone="fail">{detailError}</Alert>}
-        <SessionDetail detail={detail} />
-      </section>
-    );
+  function closeDetail() {
+    detailRequest.current++;
+    setDetail(null);
+    setDetailError("");
+    setDetailLoading(false);
   }
 
   const sessions = snapshot?.sessions ?? [];
 
-  return (
-    <section className="plugin-page" aria-label="Pi 会话">
-      <div className="page-actions">
-        <Button variant="secondary" disabled={loading || busy} onClick={() => void refresh()}>
-          {loading ? "加载中…" : "刷新"}
-        </Button>
-      </div>
-      <Field
-        label="会话目录"
-        hint={snapshot?.dirExists ? `当前：${snapshot.resolvedDir}` : `目录不存在：${snapshot?.resolvedDir ?? ""}`}
-      >
-        <Input
-          value={dirInput}
-          onChange={(event) => setDirInput(event.target.value)}
-          placeholder="留空则使用 pi-agent 的默认会话目录"
-          disabled={busy}
-        />
-      </Field>
-      <div className="inline-actions">
-        <Button variant="secondary" disabled={busy || loading} onClick={() => void saveDir()}>
-          {busy ? "保存中…" : "保存目录"}
-        </Button>
-      </div>
-      {error && <Alert tone="fail">{error}</Alert>}
-      <div aria-busy={loading}>
-        {loading && (
-          <p className="pi-sessions-loading" role="status">
-            <Spinner label="正在读取会话列表" />
-            正在读取会话列表…
-          </p>
-        )}
-        {!loading && !error && sessions.length === 0 && (
-          <EmptyState title="没有找到会话文件">
-            {snapshot?.dirExists
-              ? "目录里还没有 .jsonl 会话文件，等 Pi Agent 跑过对话后再来看看。"
-              : "请检查上方会话目录是否正确。"}
-          </EmptyState>
-        )}
-        <ul className="session-list">
-          {sessions.map((session) => (
-            <li key={session.file}>
-              <button
-                type="button"
-                className="session-card"
-                onClick={() => void openSession(session)}
-                aria-label={`查看会话：${session.name}`}
-              >
-                <span className="session-card-name">{session.name}</span>
-                <span className="session-card-meta">
-                  <span>{formatTime(session.lastAt || session.startedAt)}</span>
-                  <span>{session.messageCount} 条消息</span>
-                  {session.model && <span className="session-model">{session.model}</span>}
-                  <span>{formatBytes(session.sizeBytes)}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      {detailLoading && (
-        <p className="pi-sessions-loading" role="status">
-          <Spinner label="正在读取会话详情" />
-          正在读取会话详情…
-        </p>
-      )}
-    </section>
-  );
-}
+  const visibleSessions = useMemo(() => {
+    const sorted = [...sessions];
+    sorted.sort((a, b) => {
+      switch (sortKey) {
+        case "messages":
+          return b.messageCount - a.messageCount;
+        case "size":
+          return b.sizeBytes - a.sizeBytes;
+        case "name":
+          return a.name.localeCompare(b.name, "zh-CN");
+        default:
+          return (b.lastAt || b.startedAt).localeCompare(a.lastAt || a.startedAt);
+      }
+    });
+    return sorted;
+  }, [sessions, sortKey]);
 
-function SessionDetail({ detail }: { detail: SessionDetail }) {
-  const { summary, entries, brokenLines } = detail;
+  const totals = useMemo(
+    () => ({
+      messages: sessions.reduce((sum, session) => sum + session.messageCount, 0),
+      bytes: sessions.reduce((sum, session) => sum + session.sizeBytes, 0),
+    }),
+    [sessions],
+  );
+
+  const dirDirty = snapshot !== null && dirInput !== snapshot.settings.sessionsDir;
+
+  if (detail) {
+    return (
+      <>
+        <PageHeader
+          title={meta.name}
+          description={meta.description}
+          onBack={() => navigate(null)}
+          actions={
+            <Button variant="secondary" onClick={closeDetail}>
+              返回列表
+            </Button>
+          }
+        />
+        <section className="plugin-page" aria-label="Pi 会话详情">
+          {detailError && <Alert tone="fail">{detailError}</Alert>}
+          {/* key 让切换会话时整棵子树重建，筛选与分页状态自然回到初始值。 */}
+          <SessionDetailView key={detail.summary.file} detail={detail} />
+        </section>
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="session-detail-header">
-        <h2>{summary.name}</h2>
-        <span className="session-card-meta">
-          <span>会话 ID：{summary.sessionId}</span>
-          <span>
-            {formatTime(summary.startedAt)} ~ {formatTime(summary.lastAt)}
-          </span>
-          <span>{summary.messageCount} 条消息</span>
-          {summary.model && <span className="session-model">{summary.model}</span>}
-          <span>{formatBytes(summary.sizeBytes)}</span>
-        </span>
-        {summary.cwd && <span className="session-card-meta">工作目录：{summary.cwd}</span>}
-        {brokenLines.length > 0 && (
-          <Alert tone="fail">
-            有 {brokenLines.length} 行无法解析（行号：{brokenLines.join("、")}）
-          </Alert>
+      <PageHeader
+        title={meta.name}
+        description={meta.description}
+        onBack={() => navigate(null)}
+        actions={
+          <Button variant="secondary" disabled={loading || busy} onClick={() => void refresh()}>
+            {loading ? "加载中…" : "刷新"}
+          </Button>
+        }
+      />
+      <section className="plugin-page" aria-label="Pi 会话">
+        <div className="pi-panel">
+          <Field
+            label="会话目录"
+            hint={
+              snapshot?.dirExists
+                ? `当前：${snapshot.resolvedDir}`
+                : `目录不存在：${snapshot?.resolvedDir ?? "（加载中）"}`
+            }
+          >
+            <div className="pi-dir-row">
+              <Input
+                value={dirInput}
+                onChange={(event) => setDirInput(event.target.value)}
+                placeholder="留空则使用 pi-agent 的默认会话目录"
+                disabled={busy}
+              />
+              <Button
+                variant={dirDirty ? "primary" : "secondary"}
+                disabled={busy || loading || !dirDirty}
+                onClick={() => void saveDir()}
+              >
+                {busy ? "保存中…" : "保存"}
+              </Button>
+            </div>
+          </Field>
+        </div>
+
+        {error && <Alert tone="fail">{error}</Alert>}
+        {snapshot && !snapshot.dirExists && (
+          <Alert tone="warn">会话目录不存在，请确认路径后保存。Pi Agent 产生会话后这里会显示记录。</Alert>
         )}
-      </div>
-      <div className="session-timeline">
-        {entries.map((entry) => (
-          <EntryRow key={entry.line} entry={entry} />
-        ))}
-      </div>
+
+        {sessions.length > 0 && (
+          <div className="pi-toolbar">
+            <span className="pi-sort">
+              <Select
+                value={sortKey}
+                onValueChange={(value) => setSortKey(value as SortKey)}
+                options={sortOptions}
+                placeholder="排序方式"
+              />
+            </span>
+            <span className="pi-toolbar-stat">
+              {`${sessions.length} 个会话 · ${formatCount(totals.messages)} 条消息 · ${formatBytes(totals.bytes)}`}
+            </span>
+          </div>
+        )}
+
+        <div aria-busy={loading}>
+          {loading && sessions.length === 0 && (
+            <output className="pi-loading">
+              <Spinner label="正在读取会话列表" />
+              正在读取会话列表…
+            </output>
+          )}
+          {!loading && !error && sessions.length === 0 && (
+            <EmptyState title="没有找到会话文件">
+              {snapshot?.dirExists
+                ? "目录里还没有 .jsonl 会话文件，等 Pi Agent 跑过对话后再来看看。"
+                : "请检查上方会话目录是否正确。"}
+            </EmptyState>
+          )}
+          <ul className="pi-session-list">
+            {visibleSessions.map((session) => (
+              <li key={session.file}>
+                <button
+                  type="button"
+                  className="pi-session-card"
+                  onClick={() => void openSession(session)}
+                  aria-label={`查看会话：${session.name}`}
+                >
+                  <span className="pi-session-head">
+                    <span className="pi-session-name">{session.name}</span>
+                    <time
+                      className="pi-session-time"
+                      dateTime={session.lastAt || session.startedAt}
+                      title={formatTime(session.lastAt || session.startedAt)}
+                    >
+                      {formatRelative(session.lastAt || session.startedAt)}
+                    </time>
+                  </span>
+                  <span className="pi-session-meta">
+                    <span>{formatCount(session.messageCount)} 条消息</span>
+                    <span>{formatBytes(session.sizeBytes)}</span>
+                    {session.model && <Badge tone="ok">{session.model}</Badge>}
+                    {session.cwd && <span className="pi-session-cwd">{session.cwd}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {detailLoading && (
+          <output className="pi-loading">
+            <Spinner label="正在读取会话详情" />
+            正在读取会话详情…
+          </output>
+        )}
+      </section>
     </>
   );
 }
 
-function EntryRow({ entry }: { entry: SessionEntryPayload }) {
+function SessionDetailView({ detail }: { detail: SessionDetail }) {
+  const { summary, entries, brokenLines } = detail;
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(TIMELINE_STEP);
+
+  /** 筛选条件变化后回到首屏窗口，否则会停在一个空白的中间位置。 */
+  function changeRoleFilter(value: string) {
+    setRoleFilter(value);
+    setVisibleCount(TIMELINE_STEP);
+  }
+
+  /** 预先算好每条记录的角色，过滤时不必重复解析。 */
+  const classified = useMemo(
+    () =>
+      entries.map((entry) => {
+        const message = entry.data.type === "message" ? messageOf(entry.data) : null;
+        return {
+          entry,
+          message,
+          role: message ? (message.role ?? "unknown") : "meta",
+        };
+      }),
+    [entries],
+  );
+
+  const roleCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of classified) counts.set(item.role, (counts.get(item.role) ?? 0) + 1);
+    return counts;
+  }, [classified]);
+
+  const filtered = useMemo(
+    () => classified.filter((item) => roleFilter === "all" || item.role === roleFilter),
+    [classified, roleFilter],
+  );
+
+  const roleOptions = useMemo(() => {
+    const order = ["user", "assistant", "toolResult", "system", "meta"];
+    const options = [{ value: "all", label: `全部 ${classified.length}` }];
+    for (const role of order) {
+      const count = roleCounts.get(role);
+      if (count) options.push({ value: role, label: `${roleLabels[role] ?? "事件"} ${count}` });
+    }
+    for (const role of roleCounts.keys()) {
+      if (!order.includes(role)) {
+        options.push({ value: role, label: `${roleLabels[role] ?? role} ${roleCounts.get(role)}` });
+      }
+    }
+    return options;
+  }, [classified.length, roleCounts]);
+
+  const shown = filtered.slice(0, visibleCount);
+  const usageTotals = useMemo(() => {
+    const total = { input: 0, output: 0, cacheRead: 0, totalTokens: 0 };
+    for (const { message } of classified) {
+      const usage = message?.usage;
+      if (!usage) continue;
+      total.input += usage.input ?? 0;
+      total.output += usage.output ?? 0;
+      total.cacheRead += usage.cacheRead ?? 0;
+      total.totalTokens += usage.totalTokens ?? 0;
+    }
+    return total;
+  }, [classified]);
+
+  return (
+    <>
+      <div className="pi-summary">
+        <h2 className="pi-summary-title">{summary.name}</h2>
+        <dl className="pi-facts">
+          <div>
+            <dt>会话 ID</dt>
+            <dd className="pi-mono">{summary.sessionId}</dd>
+          </div>
+          <div>
+            <dt>时间范围</dt>
+            <dd>
+              {formatTime(summary.startedAt)} ~ {formatTime(summary.lastAt)}
+            </dd>
+          </div>
+          <div>
+            <dt>消息 / 记录</dt>
+            <dd>
+              {formatCount(summary.messageCount)} / {formatCount(summary.entryCount)}
+            </dd>
+          </div>
+          <div>
+            <dt>文件大小</dt>
+            <dd>{formatBytes(summary.sizeBytes)}</dd>
+          </div>
+          {summary.model && (
+            <div>
+              <dt>模型</dt>
+              <dd>{summary.model}</dd>
+            </div>
+          )}
+          {usageTotals.totalTokens > 0 && (
+            <div>
+              <dt>累计 Token</dt>
+              <dd>
+                {formatCount(usageTotals.totalTokens)}
+                <span className="pi-fact-note">
+                  输入 {formatCount(usageTotals.input)} · 输出 {formatCount(usageTotals.output)} · 缓存{" "}
+                  {formatCount(usageTotals.cacheRead)}
+                </span>
+              </dd>
+            </div>
+          )}
+          {summary.cwd && (
+            <div className="pi-fact-wide">
+              <dt>工作目录</dt>
+              <dd className="pi-mono">{summary.cwd}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+
+      {brokenLines.length > 0 && (
+        <Alert tone="warn">
+          有 {brokenLines.length} 行无法解析（行号：{brokenLines.slice(0, 20).join("、")}
+          {brokenLines.length > 20 ? " …" : ""}）
+        </Alert>
+      )}
+
+      <div className="pi-toolbar pi-toolbar-sticky">
+        <span className="pi-sort">
+          <Select value={roleFilter} onValueChange={changeRoleFilter} options={roleOptions} placeholder="按角色筛选" />
+        </span>
+        <span className="pi-toolbar-stat">
+          {roleFilter === "all" ? `共 ${entries.length} 条记录` : `匹配 ${filtered.length} / ${entries.length}`}
+        </span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState title="没有匹配的记录">调整角色筛选后再试。</EmptyState>
+      ) : (
+        <div className="pi-timeline">
+          {shown.map((item) => (
+            <EntryRow key={item.entry.line} entry={item.entry} message={item.message} />
+          ))}
+        </div>
+      )}
+
+      {visibleCount < filtered.length && (
+        <div className="pi-load-more">
+          <Button variant="secondary" onClick={() => setVisibleCount((count) => count + TIMELINE_STEP)}>
+            加载更多（已显示 {shown.length} / {filtered.length}）
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** 折叠块触发器的小箭头：闭合朝右，展开后旋转 90° 朝下。 */
+function ChevronIcon() {
+  return (
+    <svg
+      className="pi-chevron"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiMessage | null }) {
   const { data } = entry;
   const timestamp = typeof data.timestamp === "string" ? data.timestamp : "";
   if (data.type === "message") {
-    return <MessageEntry line={entry.line} timestamp={timestamp} message={messageOf(entry)} />;
+    return <MessageEntry line={entry.line} timestamp={timestamp} message={message} />;
   }
   const label = typeLabels[String(data.type)] ?? String(data.type);
   return (
-    <div className="entry-row entry-meta">
-      <div className="entry-top">
-        <span className="entry-role">{label}</span>
-        <span>行 {entry.line}</span>
-        {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
-      </div>
-      <details className="entry-details">
-        <summary>原始记录</summary>
+    <div className="pi-entry pi-entry-meta">
+      <details className="pi-details pi-details-meta">
+        <summary>
+          <span className="pi-entry-head">
+            <span className="pi-entry-role">{label}</span>
+            <span className="pi-entry-line">行 {entry.line}</span>
+            {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
+          </span>
+          <ChevronIcon />
+        </summary>
         <pre>{JSON.stringify(data, null, 2)}</pre>
       </details>
     </div>
@@ -307,45 +500,53 @@ function EntryRow({ entry }: { entry: SessionEntryPayload }) {
 function MessageEntry({ line, timestamp, message }: { line: number; timestamp: string; message: PiMessage | null }) {
   if (!message) {
     return (
-      <div className="entry-row">
-        <div className="entry-top">
-          <span className="entry-role">消息</span>
-          <span>行 {line}</span>
+      <div className="pi-entry">
+        <div className="pi-entry-head">
+          <span className="pi-entry-role">消息</span>
+          <span className="pi-entry-line">行 {line}</span>
         </div>
         <Alert tone="fail">这条消息记录的格式无法识别。</Alert>
       </div>
     );
   }
   const role = message.role ?? "unknown";
-  const blocks = Array.isArray(message.content)
-    ? message.content
-    : message.content
-      ? [{ type: "text", text: message.content }]
-      : [];
-  const usage = usageText(message.usage);
+  const blocks = contentBlocks(message);
+  const usage = usageParts(message.usage);
   const model = [message.provider, message.model].filter(Boolean).join("/");
   const sections = role === "system" ? Object.entries(message.sections ?? {}) : [];
   return (
-    <div className="entry-row" data-role={role}>
-      <div className="entry-top">
-        <span className="entry-role">{roleLabels[role] ?? role}</span>
-        {model && <span>{model}</span>}
-        <span>行 {line}</span>
+    <div className="pi-entry" data-role={role}>
+      <div className="pi-entry-head">
+        <span className="pi-entry-role">{roleLabels[role] ?? role}</span>
+        {model && <span className="pi-entry-model">{model}</span>}
+        <span className="pi-entry-line">行 {line}</span>
         {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
-        {usage && <span>{usage}</span>}
       </div>
-      {message.errorMessage && <p className="entry-error">出错：{message.errorMessage}</p>}
+      {usage.length > 0 && (
+        <div className="pi-usage">
+          {usage.map((part) => (
+            <span key={part.label}>
+              {part.label} <b>{formatCount(part.value)}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {message.errorMessage && <p className="pi-entry-error">出错：{message.errorMessage}</p>}
       {blocks.map((block, index) => (
-        <ContentBlockView key={index} block={block} />
+        // 同一消息内可能出现多个同类型块，用「类型 + 序号」保证 key 稳定且唯一。
+        <ContentBlockView key={`${block.type ?? "unknown"}-${index}`} block={block} />
       ))}
       {sections.map(([name, section]) =>
         section === null ? (
-          <p key={name} className="entry-text">
+          <p key={name} className="pi-entry-note">
             已移除：{systemSectionLabels[name] ?? name}
           </p>
         ) : (
-          <details key={name} className="entry-details">
-            <summary>{systemSectionLabels[name] ?? name}</summary>
+          <details key={name} className="pi-details">
+            <summary>
+              <ChevronIcon />
+              {systemSectionLabels[name] ?? name}
+            </summary>
             <pre>{section}</pre>
           </details>
         ),
@@ -356,27 +557,38 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
 
 function ContentBlockView({ block }: { block: ContentBlock }) {
   if (block.type === "text" && typeof block.text === "string") {
-    return <p className="entry-text">{block.text}</p>;
+    return <Markdown text={block.text} />;
   }
   if (block.type === "thinking" && typeof block.thinking === "string") {
     return (
-      <details className="entry-details thinking">
-        <summary>思考过程</summary>
-        <pre>{block.thinking}</pre>
+      <details className="pi-details pi-thinking">
+        <summary>
+          <ChevronIcon />
+          思考过程
+        </summary>
+        <div className="pi-details-body">
+          <Markdown text={block.thinking} />
+        </div>
       </details>
     );
   }
   if (block.type === "toolCall") {
     return (
-      <details className="entry-details toolcall">
-        <summary>工具调用：{block.name ?? "未知"}</summary>
+      <details className="pi-details pi-toolcall">
+        <summary>
+          <ChevronIcon />
+          工具调用<b>{block.name ?? "未知"}</b>
+        </summary>
         <pre>{JSON.stringify(block.arguments ?? {}, null, 2)}</pre>
       </details>
     );
   }
   return (
-    <details className="entry-details raw">
-      <summary>{block.type ?? "未知类型"}</summary>
+    <details className="pi-details pi-raw">
+      <summary>
+        <ChevronIcon />
+        {block.type ?? "未知类型"}
+      </summary>
       <pre>{JSON.stringify(block, null, 2)}</pre>
     </details>
   );

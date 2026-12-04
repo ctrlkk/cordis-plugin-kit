@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "cordis-plugin-sdk": "workspace:*",
+    "marked": "^18.1.2",
     "react": "^19.2.8"
   },
   "devDependencies": {
