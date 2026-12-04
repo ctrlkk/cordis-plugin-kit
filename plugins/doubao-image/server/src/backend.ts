@@ -16,6 +16,7 @@ import {
   snapshotOf,
 } from "./config.ts";
 import {
+  createDoubaoCredentialsProvider,
   createImageModelCatalog,
   DOUBAO_IMAGE_RATIOS,
   DOUBAO_TIMEOUT_MS,
@@ -121,6 +122,7 @@ function doubaoImage(
   workspace: Workspace,
   log: Logger,
   config: () => DoubaoConfig,
+  getCredentials: ReturnType<typeof createDoubaoCredentialsProvider>,
   getImageModels: ReturnType<typeof createImageModelCatalog>,
 ) {
   return defineTool({
@@ -167,7 +169,8 @@ function doubaoImage(
           throw new DoubaoImageError(`尚未登录豆包。${SESSION_NOTE}`);
         }
         const referenceImages = await loadReferenceImages(workspace.root, reference_images, signal);
-        const credentials = { sessionid: current.sessionid, ttwid: current.ttwid };
+        const credentials = await getCredentials(current.sessionid);
+        signal.throwIfAborted();
         const models = await getImageModels(credentials);
         signal.throwIfAborted();
         const model = resolveImageModel(models, current.model);
@@ -237,11 +240,12 @@ export default {
       schema: configSchema,
       defaults: configDefaults,
     });
+    const getCredentials = createDoubaoCredentialsProvider();
     const getImageModels = createImageModelCatalog();
     async function readSnapshot(current: DoubaoConfig) {
       if (!current.sessionid) return snapshotOf(current);
       try {
-        return snapshotOf(current, await getImageModels(current));
+        return snapshotOf(current, await getImageModels(await getCredentials(current.sessionid)));
       } catch (error) {
         return snapshotOf(current, [], error instanceof DoubaoImageError ? error.message : "无法读取豆包生图模型列表");
       }
@@ -259,9 +263,7 @@ export default {
       if (!parsed.success) {
         const field = parsed.error.issues[0]?.path[0];
         const error =
-          field === "sessionid" || field === "ttwid"
-            ? "sessionid/ttwid 不能超过 500 字符，且不能包含空白、分号或逗号。"
-            : "豆包画图配置无效。";
+          field === "sessionid" ? "sessionid 不能超过 500 字符，且不能包含空白、分号或逗号。" : "豆包画图配置无效。";
         return c.json({ error }, 400);
       }
       const next = config.update((previous) => applyConfigInput(previous, parsed.data));
@@ -277,7 +279,7 @@ export default {
       const tools = scope.agentTools as AgentTools;
       const unregister = [
         // 配置每次调用即时读取，保存后立即生效。
-        doubaoImage(scope.workspace, logger, () => config.get(), getImageModels),
+        doubaoImage(scope.workspace, logger, () => config.get(), getCredentials, getImageModels),
       ].map((tool) => tools.register(tool));
       logger.info("豆包画图工具已注册", { event: "tools.registered", tools: ["doubao_image"] });
       scope.effect(() => () => {

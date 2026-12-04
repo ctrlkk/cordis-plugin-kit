@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { applyConfigInput, configSchema, snapshotOf } from "../src/config.ts";
-import { createImageModelCatalog, doubaoGenerateImage, resolveImageModel } from "../src/doubao.ts";
+import {
+  createDoubaoCredentialsProvider,
+  createImageModelCatalog,
+  doubaoGenerateImage,
+  resolveImageModel,
+} from "../src/doubao.ts";
 
 const credentials = { sessionid: "test-session", ttwid: "test-ttwid" };
 const model = "Seedream 4.5";
@@ -26,7 +31,58 @@ function eventStream(body: string) {
   return new Response(body, { headers: { "content-type": "text/event-stream" } });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+test("匿名获取 ttwid，仅在内存复用，按 Cookie 的有效期重新获取", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response("<html></html>", {
+        headers: [
+          ["Set-Cookie", "sessionid=ignored; HttpOnly"],
+          ["Set-Cookie", "ttwid=signed%7Ctoken=1; Max-Age=60; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly"],
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { headers: { "Set-Cookie": "ttwid=reissued; Max-Age=60" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const getCredentials = createDoubaoCredentialsProvider();
+
+  const [first, concurrent] = await Promise.all([getCredentials(credentials.sessionid), getCredentials("other")]);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const [[url, init]] = fetchMock.mock.calls;
+  expect(url).toBe("https://www.doubao.com/chat/");
+  expect(new Headers(init?.headers).has("cookie")).toBe(false);
+  expect(first).toEqual({ sessionid: credentials.sessionid, ttwid: "signed%7Ctoken=1" });
+  expect(concurrent).toEqual({ sessionid: "other", ttwid: first.ttwid });
+
+  now.mockReturnValue(69_999);
+  await expect(getCredentials(credentials.sessionid)).resolves.toEqual(first);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(70_000);
+  await expect(getCredentials(credentials.sessionid)).resolves.toMatchObject({ ttwid: "reissued" });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("未取得 ttwid 时沿用 sessionid，短暂等待后再尝试获取", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new TypeError("network unavailable"))
+    .mockResolvedValueOnce(new Response(null, { headers: { "Set-Cookie": "ttwid=reissued; Max-Age=60" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const getCredentials = createDoubaoCredentialsProvider();
+
+  await expect(getCredentials(credentials.sessionid)).resolves.toEqual({ sessionid: credentials.sessionid });
+  await expect(getCredentials(credentials.sessionid)).resolves.toEqual({ sessionid: credentials.sessionid });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(20_000);
+  await expect(getCredentials(credentials.sessionid)).resolves.toMatchObject({ ttwid: "reissued" });
+});
 
 test("模型列表沿用豆包顺序和升级标记，默认使用首个可用模型", async () => {
   const actionId = "45033999706177282";
@@ -73,8 +129,9 @@ test("模型列表沿用豆包顺序和升级标记，默认使用首个可用�
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-test("旧配置自动跟随首个可用模型，保存覆写和恢复默认都不影响凭证", () => {
-  const old = configSchema.parse({ sessionid: credentials.sessionid, memory_type: 2 });
+test("旧配置保留 sessionid，忽略手填 ttwid，模型设置仍可保存和恢复默认", () => {
+  const old = configSchema.parse({ ...credentials, memory_type: 2 });
+  expect(old).not.toHaveProperty("ttwid");
   expect(snapshotOf(old)).toMatchObject({ model: null, memory_type: 2, session_configured: true });
   const fixed = applyConfigInput(old, { model });
   expect(applyConfigInput(fixed, { memory_type: 0 }).model).toBe(model);

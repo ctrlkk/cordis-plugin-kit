@@ -7,13 +7,12 @@ import type { DoubaoConfigInput, DoubaoMemoryType, DoubaoSnapshot } from "../../
 interface Draft {
   /** 明文只在编辑框里短暂存在；页面读取快照时不包含凭证。 */
   sessionid: string;
-  ttwid: string;
   memory_type: DoubaoMemoryType;
   model: string | null;
 }
 
 function draftOf(snapshot: DoubaoSnapshot): Draft {
-  return { sessionid: "", ttwid: "", memory_type: snapshot.memory_type, model: snapshot.model };
+  return { sessionid: "", memory_type: snapshot.memory_type, model: snapshot.model };
 }
 
 function sameDraft(a: Draft, b: Draft) {
@@ -41,7 +40,6 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
     // 留空表示保持原值；已保存的凭证不会回传到页面。
     const payload: DoubaoConfigInput = {
       sessionid: current.sessionid || undefined,
-      ttwid: current.ttwid || undefined,
       memory_type: current.memory_type,
       model: current.model,
     };
@@ -50,7 +48,7 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
   }
 
   async function clear() {
-    const result = await request("/config", "PUT", { sessionid: null, ttwid: null }, "清除豆包登录凭证失败。");
+    const result = await request("/config", "PUT", { sessionid: null }, "清除豆包登录凭证失败。");
     if (result) setDraft(null);
   }
 
@@ -80,8 +78,8 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
                 <span>豆包网页版登录凭证</span>
               </div>
               <p className="muted">
-                登录豆包网页版，打开浏览器开发者工具 → Application（应用）→ Cookies → www.doubao.com，复制
-                sessionid（以及可选的 ttwid）的值，填入下方并保存。
+                登录豆包网页版，打开浏览器开发者工具 → Application（应用）→ Cookies → www.doubao.com，复制 sessionid
+                的值，填入下方并保存。ttwid 由插件自动获取。
               </p>
             </div>
             <span className={data.session_configured ? "jm-login-ok" : "muted"}>
@@ -100,18 +98,7 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
                 onChange={(event) => edit((value) => ({ ...value, sessionid: event.target.value }))}
               />
             </Field>
-            <Field label="ttwid（可选）" hint="同一 Cookie 里的 ttwid 值。">
-              <Input
-                id="doubao-ttwid"
-                type="password"
-                value={current.ttwid}
-                autoComplete="new-password"
-                placeholder={data.ttwid_configured ? "已保存（留空保持不变）" : "粘贴 ttwid 的值（可留空）"}
-                disabled={busy}
-                onChange={(event) => edit((value) => ({ ...value, ttwid: event.target.value }))}
-              />
-            </Field>
-            {(data.session_configured || data.ttwid_configured) && (
+            {data.session_configured && (
               <div className="inline-actions">
                 <TextButton type="button" disabled={busy} onClick={() => void clear()}>
                   清除登录凭证

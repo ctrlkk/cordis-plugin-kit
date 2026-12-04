@@ -11,6 +11,8 @@ const IMAGE_ACTION_ID = "45033999706177282";
 const CHROME_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
 const RISK_CODES = new Set([710022002, 710022004]);
+const TTWID_TIMEOUT_MS = 5_000;
+const TTWID_RETRY_MS = 10_000;
 const WATERMARK_TIMEOUT_MS = 10_000;
 const MODELS_TIMEOUT_MS = 8_000;
 const MODELS_CACHE_MS = 60_000;
@@ -92,6 +94,47 @@ function webHeaders(credentials: DoubaoCredentials): Record<string, string> {
     Origin: ORIGIN,
     Referer: `${ORIGIN}/chat/`,
     "User-Agent": CHROME_UA,
+  };
+}
+
+async function requestTtwid() {
+  // 豆包首页会为匿名访问签发 ttwid，无需发送 sessionid。
+  const response = await fetch(`${ORIGIN}/chat/`, {
+    headers: { "User-Agent": CHROME_UA },
+    redirect: "error",
+    signal: AbortSignal.timeout(TTWID_TIMEOUT_MS),
+  });
+  await response.body?.cancel();
+  if (!response.ok) return;
+
+  const cookie = response.headers.getSetCookie().find((header) => header.startsWith("ttwid="));
+  const value = cookie?.match(/^ttwid=([^\s;,]+)(?:;|$)/)?.[1];
+  if (!cookie || !value) return;
+  const maxAge = cookie.match(/;\s*Max-Age=(-?\d+)\s*(?:;|$)/i)?.[1];
+  const expires = cookie.match(/;\s*Expires=([^;]+)/i)?.[1];
+  const now = Date.now();
+  const expiresAt = maxAge === undefined ? Date.parse(expires ?? "") : now + Number(maxAge) * 1000;
+  if (expiresAt <= now) return;
+  return { value, expiresAt: Number.isNaN(expiresAt) ? Infinity : expiresAt };
+}
+
+export function createDoubaoCredentialsProvider() {
+  let cached: { expiresAt: number; ttwid: Promise<string | undefined> } | undefined;
+  return async (sessionid: string): Promise<DoubaoCredentials> => {
+    if (!cached || cached.expiresAt <= Date.now()) {
+      const entry = {
+        expiresAt: Infinity,
+        ttwid: requestTtwid()
+          // ttwid 可选，首页暂时不可用时仍可使用 sessionid。
+          .catch(() => undefined)
+          .then((cookie) => {
+            entry.expiresAt = cookie?.expiresAt ?? Date.now() + TTWID_RETRY_MS;
+            return cookie?.value;
+          }),
+      };
+      cached = entry;
+    }
+    return { sessionid, ttwid: await cached.ttwid };
   };
 }
 
@@ -331,7 +374,7 @@ async function listImageModels(credentials: DoubaoCredentials): Promise<DoubaoIm
   });
   const body = parseJson<StreamPayload & { data?: { item_list?: Record<string, unknown> } }>(await response.text());
   if (Number(body?.code) === 710010202) {
-    throw new DoubaoImageError("豆包未接受当前登录凭证，请检查 sessionid 和 ttwid");
+    throw new DoubaoImageError("豆包未接受当前登录凭证，请检查 sessionid");
   }
   if (!response.ok || !body || String(body.code) !== "0") {
     throw upstreamError(body, response.ok ? undefined : response.status);
