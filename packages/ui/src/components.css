@@ -271,6 +271,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 }
 .select-item[data-highlighted] { background: var(--surface-hover); color: var(--text); }
 .select-item[data-state="checked"] { color: var(--text); }
+.select-item[data-disabled] { color: var(--text-3); cursor: not-allowed; }
 .select-indicator { margin-left: auto; color: var(--text-2); font-size: var(--text-xs); }
 
 /* ---------- Tooltip（Radix） ---------- */

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { applyConfigInput, configSchema, snapshotOf } from "../src/config.ts";
+import { applyConfigInput, configDefaults, configSchema, snapshotOf } from "../src/config.ts";
 import {
   createDoubaoCredentialsProvider,
   createImageModelCatalog,
@@ -129,12 +129,17 @@ test("模型列表沿用豆包顺序和升级标记，默认使用首个可用�
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-test("旧配置保留 sessionid，忽略手填 ttwid，模型设置仍可保存和恢复默认", () => {
-  const old = configSchema.parse({ ...credentials, memory_type: 2 });
+test("首次使用或配置缺少会话模式时默认使用单次工具消息", () => {
+  expect(configDefaults.memory_type).toBe(2);
+  expect(configSchema.parse({ sessionid: credentials.sessionid }).memory_type).toBe(2);
+});
+
+test("旧配置保留 sessionid 和普通会话设置，忽略手填 ttwid，模型设置仍可保存和恢复默认", () => {
+  const old = configSchema.parse({ ...credentials, memory_type: 0 });
   expect(old).not.toHaveProperty("ttwid");
-  expect(snapshotOf(old)).toMatchObject({ model: null, memory_type: 2, session_configured: true });
+  expect(snapshotOf(old)).toMatchObject({ model: null, memory_type: 0, session_configured: true });
   const fixed = applyConfigInput(old, { model });
-  expect(applyConfigInput(fixed, { memory_type: 0 }).model).toBe(model);
+  expect(applyConfigInput(fixed, { memory_type: 2 }).model).toBe(model);
   expect(applyConfigInput(fixed, { model: null })).toEqual(old);
 });
 

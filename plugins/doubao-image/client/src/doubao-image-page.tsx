@@ -1,6 +1,6 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import { usePluginPolling } from "cordis-plugin-sdk/react";
-import { Alert, Button, Field, Input, NativeSelect, PageHeader, TextButton } from "cordis-plugin-sdk/ui";
+import { Alert, Button, Field, Input, PageHeader, Select, TextButton } from "cordis-plugin-sdk/ui";
 import { useState } from "react";
 import type { DoubaoConfigInput, DoubaoMemoryType, DoubaoSnapshot } from "../../shared/config.ts";
 
@@ -23,6 +23,8 @@ const MEMORY_TYPE_OPTIONS = [
   { value: "0", label: "普通会话" },
   { value: "2", label: "单次工具消息" },
 ];
+const DEFAULT_MODEL_OPTION = "default";
+const MODEL_OPTION_PREFIX = "model:";
 
 export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
   const { data, error, busy, request } = usePluginPolling<DoubaoSnapshot>(apiBase);
@@ -53,8 +55,28 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
   }
 
   const dirty = !!data && !!current && !sameDraft(current, draftOf(data));
-  const defaultModel = data?.models.find((model) => !model.requires_upgrade);
-  const missingModel = current?.model && !data?.models.some((model) => model.key === current.model);
+  const models = data?.models ?? [];
+  const defaultModel = models.find((model) => !model.requires_upgrade);
+  const selectedModel = current?.model ?? null;
+  const modelValue = selectedModel === null ? DEFAULT_MODEL_OPTION : `${MODEL_OPTION_PREFIX}${selectedModel}`;
+  const modelOptions = [
+    {
+      value: DEFAULT_MODEL_OPTION,
+      label: defaultModel ? `默认（${defaultModel.label}）` : "默认（首个可用模型）",
+    },
+    ...models.map((model) => ({
+      value: `${MODEL_OPTION_PREFIX}${model.key}`,
+      label: model.requires_upgrade ? `${model.label}（需升级）` : model.label,
+      disabled: model.requires_upgrade,
+    })),
+  ];
+  if (selectedModel !== null && !models.some((model) => model.key === selectedModel)) {
+    modelOptions.push({
+      value: modelValue,
+      label: `${selectedModel}${models.length > 0 ? "（当前不可用）" : "（已保存）"}`,
+      disabled: true,
+    });
+  }
 
   return (
     <section className="plugin-page" aria-label="豆包画图">
@@ -107,46 +129,33 @@ export function DoubaoImagePage({ apiBase, meta, navigate }: SlotProps) {
             )}
             <Field
               label="生图模型"
+              htmlFor="doubao-image-model"
               hint={
                 data.session_configured
                   ? (data.models_error ?? "默认使用豆包列表中的首个可用模型。")
                   : "保存登录凭证后加载豆包模型列表。"
               }
             >
-              <NativeSelect
+              <Select
                 id="doubao-image-model"
-                aria-label="生图模型"
-                options={[
-                  { value: "", label: defaultModel ? `默认（${defaultModel.label}）` : "默认（首个可用模型）" },
-                ]}
-                value={current.model ?? ""}
-                disabled={busy || (!data.models.length && current.model === null)}
-                onChange={(event) => edit((value) => ({ ...value, model: event.target.value || null }))}
-              >
-                {data.models.map((model) => (
-                  <option key={model.key} value={model.key} disabled={model.requires_upgrade}>
-                    {model.label}
-                    {model.requires_upgrade ? "（需升级）" : ""}
-                  </option>
-                ))}
-                {missingModel && (
-                  <option value={current.model ?? ""} disabled>
-                    {current.model}
-                    {data.models.length > 0 ? "（当前不可用）" : "（已保存）"}
-                  </option>
-                )}
-              </NativeSelect>
+                options={modelOptions}
+                value={modelValue}
+                disabled={busy || (!models.length && selectedModel === null)}
+                onValueChange={(option) =>
+                  edit((value) => ({
+                    ...value,
+                    model: option === DEFAULT_MODEL_OPTION ? null : option.slice(MODEL_OPTION_PREFIX.length),
+                  }))
+                }
+              />
             </Field>
-            <Field label="会话模式" hint="选择发送普通会话消息或单次工具消息。">
-              <NativeSelect
+            <Field label="会话模式" htmlFor="doubao-memory-type" hint="选择发送普通会话消息或单次工具消息。">
+              <Select
                 id="doubao-memory-type"
-                aria-label="会话模式"
                 options={MEMORY_TYPE_OPTIONS}
                 value={String(current.memory_type)}
                 disabled={busy}
-                onChange={(event) =>
-                  edit((value) => ({ ...value, memory_type: Number(event.target.value) as DoubaoMemoryType }))
-                }
+                onValueChange={(option) => edit((value) => ({ ...value, memory_type: option === "2" ? 2 : 0 }))}
               />
             </Field>
             <Alert tone="info">

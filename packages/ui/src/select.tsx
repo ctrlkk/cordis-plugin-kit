@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 interface SelectOption {
   value: string;
   label: ReactNode;
+  disabled?: boolean;
 }
 
 interface SelectProps {
@@ -44,7 +45,12 @@ export function Select({ value, defaultValue, onValueChange, options, placeholde
         <SelectPrimitive.Content className="select-content" position="popper" sideOffset={4}>
           <SelectPrimitive.Viewport className="select-viewport">
             {options.map((option) => (
-              <SelectPrimitive.Item key={option.value} value={option.value} className="select-item">
+              <SelectPrimitive.Item
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                className="select-item"
+              >
                 <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="select-indicator">✓</SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
