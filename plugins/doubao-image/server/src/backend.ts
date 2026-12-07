@@ -163,8 +163,10 @@ function doubaoImage(
         abortSignal,
         DOUBAO_TIMEOUT_MS + (reference_images.length ? REFERENCE_UPLOAD_TIMEOUT_MS : 0),
       );
+      let memoryType: DoubaoConfig["memory_type"] | undefined;
       try {
         const current = config();
+        memoryType = current.memory_type;
         if (!current.sessionid) {
           throw new DoubaoImageError(`尚未登录豆包。${SESSION_NOTE}`);
         }
@@ -219,6 +221,8 @@ function doubaoImage(
       } catch (error) {
         log.error("豆包生图失败", {
           event: "doubao_image.failed",
+          memory_type: memoryType,
+          ...(error instanceof DoubaoImageError ? error.upstream : undefined),
           reason: error instanceof Error ? error.message : String(error),
         });
         return toolResult({ error: `豆包生图失败：${failure(error, signal)}` });

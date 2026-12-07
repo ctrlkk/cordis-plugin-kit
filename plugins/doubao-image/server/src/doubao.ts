@@ -4,13 +4,14 @@ import type { DoubaoImageModel, DoubaoMemoryType } from "../../shared/config.ts"
 import { type ReferenceImage, type UploadedReferenceImage, uploadReferenceImages } from "./reference-images.ts";
 
 const ORIGIN = "https://www.doubao.com";
+const COMPLETION_PATH = "/chat/completion";
+const MODEL_CONFIG_PATH = "/alice/slot/action_bar_v3/get_item_conf";
 const WEB_VERSION = "3.48.1";
 const DEFAULT_BOT_ID = "7338286299411103781";
 // 豆包网页版「图片生成」工具的操作栏配置项。
 const IMAGE_ACTION_ID = "45033999706177282";
 const CHROME_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
-const RISK_CODES = new Set([710022002, 710022004]);
 const TTWID_TIMEOUT_MS = 5_000;
 const TTWID_RETRY_MS = 10_000;
 const WATERMARK_TIMEOUT_MS = 10_000;
@@ -23,7 +24,21 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const DOUBAO_IMAGE_RATIOS = ["auto", "1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"] as const;
 type ImageRatio = (typeof DOUBAO_IMAGE_RATIOS)[number];
 
-export class DoubaoImageError extends Error {}
+interface DoubaoUpstreamResponse {
+  upstream_endpoint: string;
+  upstream_http_status: number;
+  upstream_log_id?: string;
+  upstream_code?: number | string;
+}
+
+export class DoubaoImageError extends Error {
+  readonly upstream?: DoubaoUpstreamResponse;
+
+  constructor(message: string, upstream?: DoubaoUpstreamResponse) {
+    super(message);
+    this.upstream = upstream;
+  }
+}
 
 export interface DoubaoCredentials {
   sessionid: string;
@@ -333,19 +348,39 @@ function parseJson<T>(data: string): T | undefined {
   }
 }
 
-function upstreamError(data?: StreamPayload, status?: number): DoubaoImageError {
+function responseInfo(response: Response, endpoint: string): DoubaoUpstreamResponse {
+  const logId = response.headers.get("x-tt-logid");
+  return {
+    upstream_endpoint: endpoint,
+    upstream_http_status: response.status,
+    upstream_log_id: logId?.match(/^[a-zA-Z0-9_-]{1,128}$/)?.[0],
+  };
+}
+
+function upstreamError(data: StreamPayload | undefined, response: DoubaoUpstreamResponse): DoubaoImageError {
   const code = data?.error_code ?? data?.code ?? data?.error_details?.error_code;
-  if (RISK_CODES.has(Number(code))) {
-    return new DoubaoImageError(`豆包风控拦截（${code}），请在豆包网页版检查登录状态或完成验证后重试`);
+  const status = response.upstream_http_status;
+  const upstream = {
+    ...response,
+    upstream_code: typeof code === "number" || /^\d{1,12}$/.test(String(code)) ? code : undefined,
+  };
+  if (Number(code) === 710022002) {
+    return new DoubaoImageError(`豆包限流（${code}）：当前服务访问频繁，请稍后再试`, upstream);
+  }
+  if (Number(code) === 710022004) {
+    return new DoubaoImageError(`豆包风控拦截（${code}），请在豆包网页版检查登录状态或完成验证后重试`, upstream);
+  }
+  if (Number(code) === 710010202) {
+    return new DoubaoImageError("豆包未接受当前登录凭证，请检查 sessionid", upstream);
   }
   if (status === 401 || Number(code) === 710012001) {
-    return new DoubaoImageError("豆包登录凭证已失效，请在豆包画图页面更新 sessionid");
+    return new DoubaoImageError("豆包登录凭证已失效，请在豆包画图页面更新 sessionid", upstream);
   }
   const detail = data?.error_msg ?? data?.message ?? data?.msg ?? data?.error_details?.error_message;
-  const reason = [status && `HTTP ${status}`, code, typeof detail === "string" && detail.slice(0, 300)]
+  const reason = [status >= 300 && `HTTP ${status}`, code, typeof detail === "string" && detail.slice(0, 300)]
     .filter(Boolean)
     .join("：");
-  return new DoubaoImageError(reason ? `豆包返回错误：${reason}` : "豆包返回了无法识别的生图响应");
+  return new DoubaoImageError(reason ? `豆包返回错误：${reason}` : "豆包返回了无法识别的生图响应", upstream);
 }
 
 const templateSchema = z.object({ template: z.string() });
@@ -365,7 +400,7 @@ const modelSelectorSchema = z.object({
 });
 
 async function listImageModels(credentials: DoubaoCredentials): Promise<DoubaoImageModel[]> {
-  const response = await fetch(`${ORIGIN}/alice/slot/action_bar_v3/get_item_conf?${webParams()}`, {
+  const response = await fetch(`${ORIGIN}${MODEL_CONFIG_PATH}?${webParams()}`, {
     method: "POST",
     headers: { ...webHeaders(credentials), Accept: "application/json" },
     body: JSON.stringify({ language_code: "zh", bot_id: DEFAULT_BOT_ID, item_ids: [IMAGE_ACTION_ID] }),
@@ -373,11 +408,8 @@ async function listImageModels(credentials: DoubaoCredentials): Promise<DoubaoIm
     redirect: "error",
   });
   const body = parseJson<StreamPayload & { data?: { item_list?: Record<string, unknown> } }>(await response.text());
-  if (Number(body?.code) === 710010202) {
-    throw new DoubaoImageError("豆包未接受当前登录凭证，请检查 sessionid");
-  }
   if (!response.ok || !body || String(body.code) !== "0") {
-    throw upstreamError(body, response.ok ? undefined : response.status);
+    throw upstreamError(body, responseInfo(response, MODEL_CONFIG_PATH));
   }
 
   const action = imageActionSchema.safeParse(body.data?.item_list?.[IMAGE_ACTION_ID]);
@@ -394,7 +426,7 @@ async function listImageModels(credentials: DoubaoCredentials): Promise<DoubaoIm
       }
     }
   }
-  throw new DoubaoImageError("豆包未返回可识别的生图模型列表");
+  throw new DoubaoImageError("豆包未返回可识别的生图模型列表", responseInfo(response, MODEL_CONFIG_PATH));
 }
 
 // 配置页会轮询。对同一份凭证共享短期结果和进行中的请求，失败时也短暂等待再重试。
@@ -436,7 +468,7 @@ export function resolveImageModel(models: DoubaoImageModel[], selected: string |
   return model;
 }
 
-function readGeneratedImages(raw: string): GeneratedImage[] {
+function readGeneratedImages(raw: string, response: DoubaoUpstreamResponse): GeneratedImage[] {
   const images = new Map<string, GeneratedImage>();
   for (const event of raw.split(/\r?\n\r?\n/)) {
     const lines = event.split(/\r?\n/);
@@ -450,7 +482,7 @@ function readGeneratedImages(raw: string): GeneratedImage[] {
         .map((line) => line.slice(5).trimStart())
         .join("\n"),
     );
-    if (failed) throw upstreamError(payload);
+    if (failed) throw upstreamError(payload, response);
 
     const blocks =
       name === "STREAM_CHUNK"
@@ -521,7 +553,7 @@ export async function doubaoGenerateImage(
     headers,
     signal,
   });
-  const response = await fetch(`${ORIGIN}/chat/completion?${completionParams}`, {
+  const response = await fetch(`${ORIGIN}${COMPLETION_PATH}?${completionParams}`, {
     method: "POST",
     headers: {
       ...headers,
@@ -532,12 +564,13 @@ export async function doubaoGenerateImage(
     signal,
   });
   const raw = await response.text();
+  const upstream = responseInfo(response, COMPLETION_PATH);
   if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream")) {
-    throw upstreamError(parseJson<StreamPayload>(raw), response.ok ? undefined : response.status);
+    throw upstreamError(parseJson<StreamPayload>(raw), upstream);
   }
 
-  const images = readGeneratedImages(raw);
-  if (images.length === 0) throw new DoubaoImageError("豆包未返回生成图片，请检查提示词和账号额度");
+  const images = readGeneratedImages(raw, upstream);
+  if (images.length === 0) throw new DoubaoImageError("豆包未返回生成图片，请检查提示词和账号额度", upstream);
 
   try {
     const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(WATERMARK_TIMEOUT_MS)]);

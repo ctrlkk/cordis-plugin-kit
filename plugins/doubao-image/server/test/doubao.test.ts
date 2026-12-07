@@ -244,6 +244,31 @@ test("将新版 STREAM_ERROR 作为生图失败返回", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
+test.each([
+  [710022002, "豆包限流（710022002）：当前服务访问频繁，请稍后再试"],
+  [710022004, "豆包风控拦截（710022004），请在豆包网页版检查登录状态或完成验证后重试"],
+])("单次工具消息收到 %s 时保留上游请求信息并区分错误", async (code, message) => {
+  const response = new Response(`event: STREAM_ERROR\ndata: ${JSON.stringify({ error_code: code })}\n\n`, {
+    headers: { "Content-Type": "text/event-stream", "x-tt-logid": "20261205235632TESTLOGID" },
+  });
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(response);
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(
+    doubaoGenerateImage(credentials, { prompt: "蓝色圆球", model, memory_type: 2 }, new AbortController().signal),
+  ).rejects.toMatchObject({
+    message,
+    upstream: {
+      upstream_endpoint: "/chat/completion",
+      upstream_http_status: 200,
+      upstream_log_id: "20261205235632TESTLOGID",
+      upstream_code: code,
+    },
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).option.message_storage_type).toBe(1);
+});
+
 function mockUploadBootstrap() {
   const fetchMock = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", fetchMock);
