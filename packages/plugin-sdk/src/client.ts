@@ -54,7 +54,7 @@ declare module "@deepseek-ai/cordis" {
 
 export interface ClientPlugin {
   inject: string[];
-  /** 可用 `export { default as styles } from "./style.css?inline"` 让样式随插件启停。 */
+  /** 用 `export { styles } from "./style.module.css?plugin"` 让插件样式随启停加载和撤销。 */
   styles?: string;
   apply(ctx: Context, config: ClientConfig): void | Promise<void>;
 }

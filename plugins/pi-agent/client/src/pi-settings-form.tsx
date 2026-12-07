@@ -8,6 +8,7 @@ import {
   type ThinkingLevel,
   thinkingLevels,
 } from "../../shared/status.ts";
+import css from "./style.module.css?plugin";
 
 const thinkingLabels: Record<ThinkingLevel, string> = {
   off: "关闭（off）",
@@ -152,17 +153,17 @@ export function PiSettingsForm({
   }
 
   return (
-    <section className="pi-card" aria-labelledby="pi-settings-title">
-      <div className="pi-card-head">
-        <h2 id="pi-settings-title" className="pi-title">
+    <section className={css.card} aria-labelledby="pi-settings-title">
+      <div className={css.cardHead}>
+        <h2 id="pi-settings-title" className={css.title}>
           Pi 模型配置
         </h2>
       </div>
-      <form className="pi-card-body pi-settings-form" noValidate onSubmit={review}>
-        <fieldset className="pi-settings-group" disabled={busy || saving}>
+      <form className={`${css.cardBody} ${css.settingsForm}`} noValidate onSubmit={review}>
+        <fieldset className={css.settingsGroup} disabled={busy || saving}>
           <legend>模型与推理</legend>
           <p className="muted">选择 Pi 已配置的供应商和模型，并设置请求使用的思考强度。</p>
-          <div className="pi-field-grid">
+          <div className={css.fieldGrid}>
             <SettingsInput
               id="pi-provider"
               label="供应商（provider）"
@@ -203,10 +204,10 @@ export function PiSettingsForm({
           </div>
         </fieldset>
 
-        <fieldset className="pi-settings-group" disabled={busy || saving}>
+        <fieldset className={css.settingsGroup} disabled={busy || saving}>
           <legend>回复处理</legend>
           <p className="muted">设置长回复的拆分规则和旁白处理方式。数值设置仅在开启拆分时使用。</p>
-          <label className="pi-check">
+          <label className={css.check}>
             <input
               type="checkbox"
               checked={values.splitter.enable}
@@ -216,7 +217,7 @@ export function PiSettingsForm({
             />
             拆分长回复
           </label>
-          <div className="pi-field-grid">
+          <div className={css.fieldGrid}>
             {numericFields.map(({ name, label, error }) => (
               <SettingsInput
                 key={name}
@@ -233,7 +234,7 @@ export function PiSettingsForm({
               />
             ))}
           </div>
-          <label className="pi-check">
+          <label className={css.check}>
             <input
               type="checkbox"
               checked={values.splitter.remove_bracketed_narration}
@@ -248,10 +249,10 @@ export function PiSettingsForm({
           </label>
         </fieldset>
 
-        <fieldset className="pi-settings-group" disabled={busy || saving}>
+        <fieldset className={css.settingsGroup} disabled={busy || saving}>
           <legend>消息调度</legend>
           <p className="muted">建议先检查模型和凭据是否可用，再接入消息调度。</p>
-          <label className="pi-check">
+          <label className={css.check}>
             <input
               type="checkbox"
               checked={values.enabled}
@@ -264,7 +265,7 @@ export function PiSettingsForm({
         {stale && <Alert tone="warn">服务器上的设置已更新。请载入最新设置后重新编辑，以免覆盖其他更改。</Alert>}
         {saveState === "saved" && <Alert tone="ok">Pi Agent 设置已保存。模型可用性请查看运行状态。</Alert>}
         {saveState === "failed" && <Alert tone="fail">保存 Pi Agent 设置失败。草稿已保留，可以重试。</Alert>}
-        <div className="pi-form-actions">
+        <div className={css.formActions}>
           {invalid && <span className="error">请修正标注的字段后再保存。</span>}
           {stale && (
             <Button
@@ -302,7 +303,7 @@ export function PiSettingsForm({
             }
           >
             {pending && (
-              <dl className="pi-change-list">
+              <dl className={css.changeList}>
                 {changesBetween(settings, pending).map(([label, current, next]) => (
                   <div key={label}>
                     <dt>{label}</dt>

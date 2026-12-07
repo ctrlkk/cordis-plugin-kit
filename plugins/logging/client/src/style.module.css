@@ -1,7 +1,7 @@
 /* 运行日志页面样式：仅引用 cordis-ui 设计令牌，禁止出现裸色值。 */
 
 /* 粘性筛选栏：来源/等级 + 实时状态，滚动时保持在视口顶部。 */
-.log-toolbar {
+.toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -12,34 +12,34 @@
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-.log-toolbar .field { margin-bottom: 0; min-width: 140px; }
-.log-toolbar .status { margin-bottom: 9px; margin-left: auto; white-space: nowrap; }
+.toolbar :global(.field) { margin-bottom: 0; min-width: 140px; }
+.toolbar :global(.status) { margin-bottom: 9px; margin-left: auto; white-space: nowrap; }
 
 /* 日志列表：等宽字体、按行分隔，error/warn 行内文着色，debug 弱化。 */
-.log-list {
+.list {
   margin: 0;
   padding: 0;
   list-style: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--text-sm);
 }
-.log-row { padding: var(--space-2); border-bottom: 1px solid var(--border); }
-.log-row:last-child { border-bottom: none; }
+.row { padding: var(--space-2); border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: none; }
 
-.log-row-head {
+.rowHead {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-1);
 }
-.log-source {
+.source {
   min-width: 0;
   overflow: hidden;
   color: var(--text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.log-time {
+.time {
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--text-3);
@@ -48,24 +48,24 @@
   cursor: default;
 }
 
-.log-message {
+.message {
   color: var(--text);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.log-row.is-error .log-message { color: var(--fail-text); }
-.log-row.is-warn .log-message { color: var(--warn-text); }
-.log-row.is-debug .log-message { color: var(--text-2); }
+.row[data-level="error"] .message { color: var(--fail-text); }
+.row[data-level="warn"] .message { color: var(--warn-text); }
+.row[data-level="debug"] .message { color: var(--text-2); }
 
 /* 结构化字段：小型键值芯片。 */
-.log-fields {
+.fields {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
   margin-top: var(--space-1);
 }
-.log-fields code {
+.fields code {
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -76,7 +76,7 @@
 }
 
 /* 首次加载状态。 */
-.log-loading {
+.loading {
   display: flex;
   align-items: center;
   gap: var(--space-2);

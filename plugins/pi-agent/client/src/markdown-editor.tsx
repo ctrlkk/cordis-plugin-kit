@@ -13,6 +13,7 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useRef, useState } from "react";
+import css from "./style.module.css?plugin";
 
 /** 语法高亮配色：全部走 cordis-ui 令牌，亮暗主题自动跟随。 */
 const promptHighlight = HighlightStyle.define([
@@ -94,5 +95,5 @@ export function MarkdownEditor({ defaultValue, placeholder, disabled = false, on
     });
   }, [disabled, editingCompartment]);
 
-  return <div className="pi-markdown" ref={hostRef} />;
+  return <div className={css.markdown} ref={hostRef} />;
 }

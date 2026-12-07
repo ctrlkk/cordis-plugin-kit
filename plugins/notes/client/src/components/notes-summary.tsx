@@ -1,6 +1,7 @@
 import type { SlotProps } from "cordis-plugin-sdk/client";
 import { Alert, Button, Spinner } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
+import css from "../style.module.css?plugin";
 import type { Note } from "../types.ts";
 
 export function NotesSummary({ apiBase, pluginId, navigate }: SlotProps) {
@@ -32,7 +33,7 @@ export function NotesSummary({ apiBase, pluginId, navigate }: SlotProps) {
 
   const latest = notes[0];
   return (
-    <section className="plugin-dashboard-card notes-summary" aria-label="中文便签摘要" aria-busy={loading}>
+    <section className={`plugin-dashboard-card ${css.summary}`} aria-label="中文便签摘要" aria-busy={loading}>
       <header>
         <h3>中文便签</h3>
       </header>
@@ -44,11 +45,11 @@ export function NotesSummary({ apiBase, pluginId, navigate }: SlotProps) {
       {error && <Alert tone="fail">{error}</Alert>}
       {!loading && !error && (
         <>
-          <p className="notes-summary-count">
+          <p className={css.summaryCount}>
             <strong>{notes.length}</strong> 条便签
           </p>
           {latest ? (
-            <div className="notes-summary-latest">
+            <div className={css.summaryLatest}>
               <p>{latest.text}</p>
               <time dateTime={latest.createdAt}>{new Date(latest.createdAt).toLocaleString("zh-CN")}</time>
             </div>

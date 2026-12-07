@@ -1,0 +1,11 @@
+/* OneBot 专属样式；卡片/开关/标签输入等公共契约见 cordis-ui。 */
+
+.modeOptions { display: grid; gap: 10px; margin-top: 8px; }
+.radio { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.radio input { margin-top: 3px; }
+.radio span { display: grid; font-size: var(--text-sm); color: var(--text); }
+.radio small { color: var(--text-2); }
+
+.scope { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); }
+.scopeHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.scopeHead :global(.field) { width: auto; min-width: 130px; margin-bottom: 0; }

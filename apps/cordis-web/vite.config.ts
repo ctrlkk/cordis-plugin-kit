@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shellArtifactFile } from "cordis-plugin-sdk/artifacts";
 import { defineConfig, normalizePath } from "vite";
-import { sourcePlugins } from "./vite-plugins.ts";
+import { pluginStyles, sourcePlugins } from "./vite-plugins.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 const pluginsDir = fileURLToPath(new URL("../../plugins/", import.meta.url));
@@ -52,6 +52,7 @@ export default defineConfig({
   preview: { host: "127.0.0.1", proxy },
   plugins: [
     sourcePlugins(pluginsDir),
+    pluginStyles(pluginsDir),
     {
       name: "artifact-shell",
       apply: "build",

@@ -13,6 +13,7 @@ import {
 } from "cordis-plugin-sdk/ui";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
+import css from "../style.module.css?plugin";
 import type { Note } from "../types.ts";
 
 export function NotesPage({ apiBase, meta, navigate }: SlotProps) {
@@ -129,7 +130,7 @@ function NotesPageBody({ apiBase }: { apiBase: string }) {
       {error && <Alert tone="fail">{error}</Alert>}
       <div aria-busy={loading}>
         {loading && (
-          <output className="notes-loading">
+          <output className={css.loading}>
             <Spinner label="正在读取便签" />
             正在读取便签…
           </output>

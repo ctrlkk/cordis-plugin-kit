@@ -25,13 +25,18 @@
       "types": "./dist/artifacts.d.ts",
       "default": "./dist/artifacts.js"
     },
+    "./build/css": {
+      "types": "./dist/css.d.ts",
+      "default": "./dist/css.js"
+    },
     "./shared-modules": {
       "types": "./dist/shared-modules.d.ts",
       "default": "./dist/shared-modules.js"
     }
   },
   "dependencies": {
-    "cordis-ui": "workspace:*"
+    "cordis-ui": "workspace:*",
+    "lightningcss": "^1.33.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.1.0",

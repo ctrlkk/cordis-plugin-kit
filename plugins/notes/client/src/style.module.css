@@ -1,0 +1,17 @@
+.summary {
+  align-items: baseline;
+}
+
+/* 列表加载态：图标 + 文案水平排列。 */
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+
+.summaryCount { color: var(--text-2); font-size: 12px; }
+.summaryCount strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.summaryLatest { min-width: 0; }
+.summaryLatest p { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.summaryLatest time { display: block; margin-top: 4px; color: var(--text-3); font-size: 11px; }

@@ -3,6 +3,7 @@ import { usePluginPolling as usePolling } from "cordis-plugin-sdk/react";
 import { Alert, Badge, Button, Field, Input, NativeSelect, PageHeader, TagInput } from "cordis-plugin-sdk/ui";
 import { useState } from "react";
 import type { OneBotPublicConfig, OneBotRuntimeStatus, OneBotSnapshot } from "../../shared/status.ts";
+import css from "./style.module.css?plugin";
 
 type Scope = { mode: "whitelist" | "blacklist"; ids: string[] };
 
@@ -137,8 +138,8 @@ function ScopeEditor({
   onChange(scope: Scope): void;
 }) {
   return (
-    <section className="onebot-scope" aria-label={title}>
-      <div className="onebot-scope-head">
+    <section className={css.scope} aria-label={title}>
+      <div className={css.scopeHead}>
         <h3>{title}</h3>
         <NativeSelect
           className="field"
@@ -262,8 +263,8 @@ export function OneBotPage({ apiBase, meta, navigate }: SlotProps) {
 
             <section className="onebot-mode" aria-label="连接模式">
               <h3>连接模式</h3>
-              <div className="onebot-mode-options">
-                <label className="onebot-radio">
+              <div className={css.modeOptions}>
+                <label className={css.radio}>
                   <input
                     type="radio"
                     name="onebot-mode"
@@ -276,7 +277,7 @@ export function OneBotPage({ apiBase, meta, navigate }: SlotProps) {
                     <small>自动下载并启动 SnowLuma，注入本机 QQ 客户端</small>
                   </span>
                 </label>
-                <label className="onebot-radio">
+                <label className={css.radio}>
                   <input
                     type="radio"
                     name="onebot-mode"

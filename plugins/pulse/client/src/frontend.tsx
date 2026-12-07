@@ -1,8 +1,9 @@
 import type { ClientConfig, Context, SlotProps } from "cordis-plugin-sdk/client";
 import { Alert, Button, PageHeader, Spinner, ToastProvider, useToast } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
+import css from "./style.module.css?plugin";
 
-export { default as styles } from "./style.css?inline";
+export { styles } from "./style.module.css?plugin";
 
 export const inject = ["slots"];
 
@@ -83,7 +84,7 @@ function usePulse(apiBase: string) {
 function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
   const { pulse, loading, error } = usePulse(apiBase);
   return (
-    <section className="plugin-dashboard-card pulse-summary" aria-label="运行脉搏摘要" aria-busy={loading}>
+    <section className={`plugin-dashboard-card ${css.summary}`} aria-label="运行脉搏摘要" aria-busy={loading}>
       <header>
         <h3>运行脉搏</h3>
       </header>
@@ -94,10 +95,10 @@ function PulseSummary({ apiBase, pluginId, navigate }: SlotProps) {
       )}
       {error && <Alert tone="fail">{error}</Alert>}
       {pulse && (
-        <dl className="pulse-summary-metrics">
+        <dl className={css.summaryMetrics}>
           <div>
             <dt>累计跳动</dt>
-            <dd className="pulse-summary-ticks">{pulse.ticks}</dd>
+            <dd className={css.summaryTicks}>{pulse.ticks}</dd>
           </div>
           <div>
             <dt>本次启用时间</dt>

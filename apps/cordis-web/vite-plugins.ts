@@ -1,11 +1,54 @@
+import { readFile } from "node:fs/promises";
+import { basename, relative } from "node:path";
 import {
   pluginFrontendSourceEntry,
   sourcePluginEntryPrefix,
   sourcePluginUpdateEvent,
 } from "cordis-plugin-sdk/artifacts";
+import { compilePluginCss } from "cordis-plugin-sdk/build/css";
 import { normalizePath, type Plugin } from "vite";
 
 const sourceEntry = new RegExp(`^${sourcePluginEntryPrefix}([a-z][a-z0-9-]*)\\.js$`);
+const moduleQuery = "?raw&cordis-plugin-css";
+const cssSuffix = ".css?inline&cordis-plugin-css";
+
+export function pluginStyles(pluginsDir: string): Plugin {
+  const compile = async (path: string) => compilePluginCss(relative(pluginsDir, path), await readFile(path));
+
+  return {
+    name: "cordis-plugin-css-modules",
+    enforce: "pre",
+    apply: "serve",
+    async resolveId(source, importer, options) {
+      const suffix = source.endsWith(".module.css?plugin")
+        ? "?plugin"
+        : source.endsWith(`.module.css${cssSuffix}`)
+          ? cssSuffix
+          : undefined;
+      if (!suffix) return;
+      const file = await this.resolve(source.slice(0, -suffix.length), importer, options);
+      if (!file) return;
+      return file.id + (suffix === "?plugin" ? moduleQuery : cssSuffix);
+    },
+    async load(id) {
+      if (id.endsWith(`.module.css${moduleQuery}`)) {
+        const path = id.slice(0, -moduleQuery.length);
+        const { classes } = await compile(path);
+        // Vite reparses the generated CSS as a plain inline stylesheet, including its asset URLs.
+        return `export default ${JSON.stringify(classes)};
+export { default as styles } from ${JSON.stringify(`./${basename(path)}${cssSuffix}`)};`;
+      }
+      if (id.endsWith(`.module.css${cssSuffix}`)) {
+        return (await compile(id.slice(0, -cssSuffix.length))).css;
+      }
+    },
+    hotUpdate({ file, modules }) {
+      if (!file.endsWith(".module.css")) return;
+      const css = this.environment.moduleGraph.getModuleById(`${file}${cssSuffix}`);
+      if (css) return [...modules, css];
+    },
+  };
+}
 
 export function sourcePlugins(pluginsDir: string): Plugin {
   return {

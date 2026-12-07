@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Field, Input, PageHeader, TagInput, TextButton } 
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import type { WeixinPublicConfig, WeixinRuntimeStatus, WeixinSnapshot } from "../../shared/status.ts";
+import css from "./style.module.css?plugin";
 
 /** 页面上的编辑草稿；token 留空表示沿用已保存的值。 */
 interface Draft {
@@ -133,7 +134,7 @@ function AuthorizationPanel({
         </div>
         <div className="channel-row">
           <Input
-            className="weixin-verify-input field"
+            className={`${css.verifyInput} field`}
             inputMode="numeric"
             placeholder="输入验证码"
             value={verifyCode}

@@ -1,0 +1,8 @@
+.summary {
+  align-items: baseline;
+}
+
+.summaryMetrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.summaryMetrics dt { color: var(--text-3); font-size: 11px; }
+.summaryMetrics dd { margin: 2px 0 0; color: var(--text-2); font-size: 12px; }
+.summaryMetrics .summaryTicks { font-weight: 600; font-variant-numeric: tabular-nums; }

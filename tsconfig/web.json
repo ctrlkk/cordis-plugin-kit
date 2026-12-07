@@ -1,5 +1,6 @@
 {
   "extends": "./base.json",
+  "files": ["./plugin-css.d.ts"],
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",

@@ -3,6 +3,7 @@ import { usePluginPolling } from "cordis-plugin-sdk/react";
 import { Alert, Button, Field, Input, PageHeader, TagInput, TextButton } from "cordis-plugin-sdk/ui";
 import { useState } from "react";
 import type { JmSnapshot } from "../../shared/config.ts";
+import css from "./style.module.css?plugin";
 
 interface Draft {
   api_domains: string[];
@@ -93,7 +94,7 @@ export function JmPage({ apiBase, meta, navigate }: SlotProps) {
     }[data.login_status];
 
   return (
-    <section className="plugin-page" aria-label="JM 工具">
+    <section className={`plugin-page ${css.page}`} aria-label="JM 工具">
       <PageHeader
         title={meta.name}
         description={meta.description}

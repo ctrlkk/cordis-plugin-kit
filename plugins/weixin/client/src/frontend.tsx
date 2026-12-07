@@ -1,7 +1,7 @@
 import type { Context } from "cordis-plugin-sdk/client";
 import { WeixinPage } from "./weixin-page.tsx";
 
-export { default as styles } from "./style.css?inline";
+export { styles } from "./style.module.css?plugin";
 
 export const inject = ["slots"];
 

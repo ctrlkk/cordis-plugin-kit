@@ -39,6 +39,8 @@ flowchart TD
 
 数据流：**渠道入站 → 统一消息 → 会话队列 → Agent → 回复分组 → 渠道原语 → 原路发出**。
 
+业务插件的私有样式使用 CSS Modules。组件从 `./style.module.css?plugin` 默认导入类名映射，前端入口用 `export { styles } from "./style.module.css?plugin"` 让样式随插件启停。开发与生产都按插件 ID 和文件路径生成类名；主题变量和公共组件样式由 `cordis-ui` 提供。覆盖公共类时，把 `:global(.公共类名)` 放在本地类的作用范围内。
+
 ## 目录结构
 
 ```

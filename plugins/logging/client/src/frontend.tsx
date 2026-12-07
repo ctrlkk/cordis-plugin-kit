@@ -2,8 +2,9 @@ import type { Context, SlotProps } from "cordis-plugin-sdk/client";
 import { Alert, Badge, EmptyState, Field, PageHeader, Select, Spinner, Status, Tooltip } from "cordis-plugin-sdk/ui";
 import { useEffect, useState } from "react";
 import { type LogEntry, type LogPage, logLevels } from "../../shared/logs.ts";
+import css from "./style.module.css?plugin";
 
-export { default as styles } from "./style.css?inline";
+export { styles } from "./style.module.css?plugin";
 
 const maxEntries = 200;
 const fullTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "medium" });
@@ -78,7 +79,7 @@ function LoggingPage({ apiBase, meta, navigate }: SlotProps) {
   return (
     <section className="plugin-page" aria-label="运行日志">
       <PageHeader title={meta.name} description={meta.description} onBack={() => navigate(null)} />
-      <div className="log-toolbar">
+      <div className={css.toolbar}>
         <Field label="来源" htmlFor="logging-source">
           <Select id="logging-source" value={source} onValueChange={setSource} options={sourceOptions} />
         </Field>
@@ -89,14 +90,14 @@ function LoggingPage({ apiBase, meta, navigate }: SlotProps) {
       </div>
       {error && <Alert tone="fail">{error}</Alert>}
       {loading ? (
-        <output className="log-loading">
+        <output className={css.loading}>
           <Spinner label="正在读取日志" />
           正在读取日志…
         </output>
       ) : !error && entries.length === 0 ? (
         <EmptyState title="没有符合条件的日志">调整来源或等级筛选后，新日志会自动出现在这里。</EmptyState>
       ) : (
-        <ul className="log-list">
+        <ul className={css.list}>
           {entries.toReversed().map((entry) => (
             <LogRow key={entry.sequence} entry={entry} />
           ))}
@@ -108,19 +109,19 @@ function LoggingPage({ apiBase, meta, navigate }: SlotProps) {
 
 function LogRow({ entry }: { entry: LogEntry }) {
   return (
-    <li className={`log-row is-${entry.level}`}>
-      <div className="log-row-head">
+    <li className={css.row} data-level={entry.level}>
+      <div className={css.rowHead}>
         <Badge tone={levelTones[entry.level]}>{levelLabels[entry.level]}</Badge>
-        <span className="log-source">{entry.source}</span>
+        <span className={css.source}>{entry.source}</span>
         <Tooltip content={fullTime.format(new Date(entry.time))}>
-          <time className="log-time" dateTime={entry.time}>
+          <time className={css.time} dateTime={entry.time}>
             {shortTime.format(new Date(entry.time))}
           </time>
         </Tooltip>
       </div>
-      <div className="log-message">{entry.message}</div>
+      <div className={css.message}>{entry.message}</div>
       {Object.keys(entry.fields).length > 0 && (
-        <div className="log-fields">
+        <div className={css.fields}>
           {Object.entries(entry.fields).map(([key, value]) => (
             <code key={key}>
               {key}={String(value)}

@@ -2,7 +2,7 @@ import type { ClientConfig, Context } from "cordis-plugin-sdk/client";
 import { NotesPage } from "./components/notes-page.tsx";
 import { NotesSummary } from "./components/notes-summary.tsx";
 
-export { default as styles } from "./style.css?inline";
+export { styles } from "./style.module.css?plugin";
 
 export const inject = ["slots"];
 

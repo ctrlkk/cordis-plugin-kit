@@ -1,5 +1,6 @@
 import { Marked } from "marked";
 import { useMemo } from "react";
+import css from "./style.module.css?plugin";
 
 /** HTML 转义：marked 默认放行原始 HTML，会话内容不可信，必须自己挡掉。 */
 function escapeHtml(value: string): string {
@@ -70,5 +71,5 @@ export function Markdown({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
   // 内容已在上方完成转义与协议白名单过滤，这里可以安全地交给浏览器。
   // biome-ignore lint/security/noDangerouslySetInnerHtml: 渲染前已转义并过滤危险协议
-  return <div className="pi-md" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className={css.md} dangerouslySetInnerHTML={{ __html: html }} />;
 }

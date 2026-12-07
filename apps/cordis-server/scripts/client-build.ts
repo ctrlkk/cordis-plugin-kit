@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { type ClientArtifact, clientArtifactFile, pluginFrontendSourceEntry } from "cordis-plugin-sdk/artifacts";
+import { compilePluginCss } from "cordis-plugin-sdk/build/css";
 import { sharedModuleNames } from "cordis-plugin-sdk/shared-modules";
 import { type BuildOptions, type BuildResult, build } from "esbuild";
 import { atomicWrite, buildErrorMessage, type PluginBuildOptions } from "./plugin-build.ts";
@@ -47,6 +48,30 @@ export function clientBuildOptions(options: PluginBuildOptions): BuildOptions {
       {
         name: "plugin-styles",
         setup(build) {
+          build.onResolve({ filter: /\.module\.css\?plugin$/ }, ({ path, resolveDir }) => ({
+            path: resolve(resolveDir, path.slice(0, -"?plugin".length)),
+            namespace: "plugin-css-module",
+          }));
+          build.onResolve({ filter: /^css$/, namespace: "plugin-css-module" }, ({ importer, pluginData }) => ({
+            path: importer,
+            namespace: "plugin-css-content",
+            pluginData,
+          }));
+          build.onLoad({ filter: /.*/, namespace: "plugin-css-module" }, async ({ path }) => {
+            const filename = `${options.id}/client/${relative(options.clientDirectory, path)}`;
+            const { classes, css } = compilePluginCss(filename, await readFile(path));
+            return {
+              contents: `import "css"; export default ${JSON.stringify(classes)}; export const styles = "";`,
+              loader: "js",
+              pluginData: css,
+              watchFiles: [path],
+            };
+          });
+          build.onLoad({ filter: /.*/, namespace: "plugin-css-content" }, ({ path, pluginData }) => ({
+            contents: pluginData as string,
+            loader: "css",
+            resolveDir: dirname(path),
+          }));
           // Vite 开发时内联样式；独立产物仍将样式输出到 frontend.css。
           build.onResolve({ filter: /\.css\?inline$/ }, ({ path, resolveDir }) => ({
             path: resolve(resolveDir, path.slice(0, -"?inline".length)),

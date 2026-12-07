@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelCheck, PiAgentSettings, PiAgentStatus, RunOutcome } from "../../shared/status.ts";
 import { MarkdownEditor } from "./markdown-editor.tsx";
 import { PiSettingsForm } from "./pi-settings-form.tsx";
+import css from "./style.module.css?plugin";
 
 const outcomeLabels: Record<RunOutcome, string> = { completed: "已完成", failed: "失败", aborted: "已中止" };
 
@@ -64,16 +65,16 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
       {data && (
         <>
           <PiSettingsForm settings={data.settings} busy={busy} onSave={saveSettings} />
-          <section className="pi-card" aria-labelledby="pi-status-title">
-            <div className="pi-card-head">
-              <h2 id="pi-status-title" className="pi-title">
+          <section className={css.card} aria-labelledby="pi-status-title">
+            <div className={css.cardHead}>
+              <h2 id="pi-status-title" className={css.title}>
                 运行状态 <ModelBadge model={data.model} />
               </h2>
               <Button variant="secondary" disabled={busy} onClick={() => void checkModel()}>
                 {checkingModel ? "正在检查…" : "检查已保存的模型"}
               </Button>
             </div>
-            <div className="pi-card-body">
+            <div className={css.cardBody}>
               <Alert tone={registered ? "ok" : data.registered || data.settings.enabled ? "warn" : "info"}>
                 {registered
                   ? "已接入消息调度，渠道消息会交给 Pi Agent 处理。"
@@ -98,16 +99,16 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
                 </p>
               )}
               <div>
-                <h3 className="pi-subhead">Pi 配置文件</h3>
+                <h3 className={css.subhead}>Pi 配置文件</h3>
                 <p className="muted">从 fatfish 的 data/pi 目录复制 models.json 和 auth.json 到插件数据目录后生效。</p>
-                <ul className="pi-files">
+                <ul className={css.files}>
                   <FileState state={data.files.models} />
                   <FileState state={data.files.auth} />
                 </ul>
               </div>
-              <details className="pi-agent-workspace-details">
+              <details className={css.agentWorkspaceDetails}>
                 <summary>工作区与工具</summary>
-                <div className="pi-agent-workspace-body">
+                <div className={css.agentWorkspaceBody}>
                   <p className="muted">
                     工作区：<code>{data.workspace.root}</code>
                   </p>
@@ -121,9 +122,9 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
             </div>
           </section>
 
-          <section className="pi-card" aria-labelledby="pi-role-title">
-            <div className="pi-card-head">
-              <h2 id="pi-role-title" className="pi-title">
+          <section className={css.card} aria-labelledby="pi-role-title">
+            <div className={css.cardHead}>
+              <h2 id="pi-role-title" className={css.title}>
                 角色提示词
               </h2>
               <Button disabled={busy} onClick={() => void saveRole()}>
@@ -131,7 +132,7 @@ export function PiAgentPage({ apiBase, meta, navigate }: SlotProps) {
               </Button>
             </div>
             {/* 服务端角色变化时重建编辑器，未保存的本地修改随之丢弃。 */}
-            <div className="pi-role-body" key={data.role}>
+            <div className={css.roleBody} key={data.role}>
               <MarkdownEditor
                 defaultValue={data.role}
                 placeholder="用 Markdown 描述这个 Agent 的性格、语气与行为边界…"

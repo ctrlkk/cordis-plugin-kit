@@ -31,6 +31,7 @@ import {
   typeLabels,
   usageParts,
 } from "../session-format.ts";
+import css from "../style.module.css?plugin";
 
 /** 时间线默认渲染的条目数；超出部分按需追加，避免长会话首屏卡顿。 */
 const TIMELINE_STEP = 60;
@@ -195,7 +196,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
         }
       />
       <section className="plugin-page" aria-label="Pi 会话">
-        <div className="pi-panel">
+        <div className={css.panel}>
           <Field
             label="会话目录"
             hint={
@@ -204,7 +205,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
                 : `目录不存在：${snapshot?.resolvedDir ?? "（加载中）"}`
             }
           >
-            <div className="pi-dir-row">
+            <div className={css.dirRow}>
               <Input
                 value={dirInput}
                 onChange={(event) => setDirInput(event.target.value)}
@@ -228,8 +229,8 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
         )}
 
         {sessions.length > 0 && (
-          <div className="pi-toolbar">
-            <span className="pi-sort">
+          <div className={css.toolbar}>
+            <span className={css.sort}>
               <Select
                 value={sortKey}
                 onValueChange={(value) => setSortKey(value as SortKey)}
@@ -237,7 +238,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
                 placeholder="排序方式"
               />
             </span>
-            <span className="pi-toolbar-stat">
+            <span className={css.toolbarStat}>
               {`${sessions.length} 个会话 · ${formatCount(totals.messages)} 条消息 · ${formatBytes(totals.bytes)}`}
             </span>
           </div>
@@ -245,7 +246,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
 
         <div aria-busy={loading}>
           {loading && sessions.length === 0 && (
-            <output className="pi-loading">
+            <output className={css.loading}>
               <Spinner label="正在读取会话列表" />
               正在读取会话列表…
             </output>
@@ -257,30 +258,30 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
                 : "请检查上方会话目录是否正确。"}
             </EmptyState>
           )}
-          <ul className="pi-session-list">
+          <ul className={css.sessionList}>
             {visibleSessions.map((session) => (
               <li key={session.file}>
                 <button
                   type="button"
-                  className="pi-session-card"
+                  className={css.sessionCard}
                   onClick={() => void openSession(session)}
                   aria-label={`查看会话：${session.name}`}
                 >
-                  <span className="pi-session-head">
-                    <span className="pi-session-name">{session.name}</span>
+                  <span className={css.sessionHead}>
+                    <span className={css.sessionName}>{session.name}</span>
                     <time
-                      className="pi-session-time"
+                      className={css.sessionTime}
                       dateTime={session.lastAt || session.startedAt}
                       title={formatTime(session.lastAt || session.startedAt)}
                     >
                       {formatRelative(session.lastAt || session.startedAt)}
                     </time>
                   </span>
-                  <span className="pi-session-meta">
+                  <span className={css.sessionMeta}>
                     <span>{formatCount(session.messageCount)} 条消息</span>
                     <span>{formatBytes(session.sizeBytes)}</span>
                     {session.model && <Badge tone="ok">{session.model}</Badge>}
-                    {session.cwd && <span className="pi-session-cwd">{session.cwd}</span>}
+                    {session.cwd && <span className={css.sessionCwd}>{session.cwd}</span>}
                   </span>
                 </button>
               </li>
@@ -289,7 +290,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
         </div>
 
         {detailLoading && (
-          <output className="pi-loading">
+          <output className={css.loading}>
             <Spinner label="正在读取会话详情" />
             正在读取会话详情…
           </output>
@@ -366,12 +367,12 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
 
   return (
     <>
-      <div className="pi-summary">
-        <h2 className="pi-summary-title">{summary.name}</h2>
-        <dl className="pi-facts">
+      <div className={css.summary}>
+        <h2 className={css.summaryTitle}>{summary.name}</h2>
+        <dl className={css.facts}>
           <div>
             <dt>会话 ID</dt>
-            <dd className="pi-mono">{summary.sessionId}</dd>
+            <dd className={css.mono}>{summary.sessionId}</dd>
           </div>
           <div>
             <dt>时间范围</dt>
@@ -400,7 +401,7 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
               <dt>累计 Token</dt>
               <dd>
                 {formatCount(usageTotals.totalTokens)}
-                <span className="pi-fact-note">
+                <span className={css.factNote}>
                   输入 {formatCount(usageTotals.input)} · 输出 {formatCount(usageTotals.output)} · 缓存{" "}
                   {formatCount(usageTotals.cacheRead)}
                 </span>
@@ -408,9 +409,9 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
             </div>
           )}
           {summary.cwd && (
-            <div className="pi-fact-wide">
+            <div className={css.factWide}>
               <dt>工作目录</dt>
-              <dd className="pi-mono">{summary.cwd}</dd>
+              <dd className={css.mono}>{summary.cwd}</dd>
             </div>
           )}
         </dl>
@@ -423,11 +424,11 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
         </Alert>
       )}
 
-      <div className="pi-toolbar pi-toolbar-sticky">
-        <span className="pi-sort">
+      <div className={`${css.toolbar} ${css.toolbarSticky}`}>
+        <span className={css.sort}>
           <Select value={roleFilter} onValueChange={changeRoleFilter} options={roleOptions} placeholder="按角色筛选" />
         </span>
-        <span className="pi-toolbar-stat">
+        <span className={css.toolbarStat}>
           {roleFilter === "all" ? `共 ${entries.length} 条记录` : `匹配 ${filtered.length} / ${entries.length}`}
         </span>
       </div>
@@ -435,7 +436,7 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
       {filtered.length === 0 ? (
         <EmptyState title="没有匹配的记录">调整角色筛选后再试。</EmptyState>
       ) : (
-        <div className="pi-timeline">
+        <div className={css.timeline}>
           {shown.map((item) => (
             <EntryRow key={item.entry.line} entry={item.entry} message={item.message} />
           ))}
@@ -443,7 +444,7 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
       )}
 
       {visibleCount < filtered.length && (
-        <div className="pi-load-more">
+        <div className={css.loadMore}>
           <Button variant="secondary" onClick={() => setVisibleCount((count) => count + TIMELINE_STEP)}>
             加载更多（已显示 {shown.length} / {filtered.length}）
           </Button>
@@ -457,7 +458,7 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
 function ChevronIcon() {
   return (
     <svg
-      className="pi-session-chevron"
+      className={css.sessionChevron}
       width="12"
       height="12"
       viewBox="0 0 24 24"
@@ -481,12 +482,12 @@ function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiM
   }
   const label = typeLabels[String(data.type)] ?? String(data.type);
   return (
-    <div className="pi-entry pi-entry-meta">
-      <details className="pi-session-details" data-kind="meta">
+    <div className={`${css.entry} ${css.entryMeta}`}>
+      <details className={css.sessionDetails} data-kind="meta">
         <summary>
-          <span className="pi-entry-head">
-            <span className="pi-entry-role">{label}</span>
-            <span className="pi-entry-line">行 {entry.line}</span>
+          <span className={css.entryHead}>
+            <span className={css.entryRole}>{label}</span>
+            <span className={css.entryLine}>行 {entry.line}</span>
             {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
           </span>
           <ChevronIcon />
@@ -500,10 +501,10 @@ function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiM
 function MessageEntry({ line, timestamp, message }: { line: number; timestamp: string; message: PiMessage | null }) {
   if (!message) {
     return (
-      <div className="pi-entry">
-        <div className="pi-entry-head">
-          <span className="pi-entry-role">消息</span>
-          <span className="pi-entry-line">行 {line}</span>
+      <div className={css.entry}>
+        <div className={css.entryHead}>
+          <span className={css.entryRole}>消息</span>
+          <span className={css.entryLine}>行 {line}</span>
         </div>
         <Alert tone="fail">这条消息记录的格式无法识别。</Alert>
       </div>
@@ -515,15 +516,15 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
   const model = [message.provider, message.model].filter(Boolean).join("/");
   const sections = role === "system" ? Object.entries(message.sections ?? {}) : [];
   return (
-    <div className="pi-entry" data-role={role}>
-      <div className="pi-entry-head">
-        <span className="pi-entry-role">{roleLabels[role] ?? role}</span>
-        {model && <span className="pi-entry-model">{model}</span>}
-        <span className="pi-entry-line">行 {line}</span>
+    <div className={css.entry} data-role={role}>
+      <div className={css.entryHead}>
+        <span className={css.entryRole}>{roleLabels[role] ?? role}</span>
+        {model && <span className={css.entryModel}>{model}</span>}
+        <span className={css.entryLine}>行 {line}</span>
         {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
       </div>
       {usage.length > 0 && (
-        <div className="pi-usage">
+        <div className={css.usage}>
           {usage.map((part) => (
             <span key={part.label}>
               {part.label} <b>{formatCount(part.value)}</b>
@@ -531,18 +532,18 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
           ))}
         </div>
       )}
-      {message.errorMessage && <p className="pi-entry-error">出错：{message.errorMessage}</p>}
+      {message.errorMessage && <p className={css.entryError}>出错：{message.errorMessage}</p>}
       {blocks.map((block, index) => (
         // 同一消息内可能出现多个同类型块，用「类型 + 序号」保证 key 稳定且唯一。
         <ContentBlockView key={`${block.type ?? "unknown"}-${index}`} block={block} />
       ))}
       {sections.map(([name, section]) =>
         section === null ? (
-          <p key={name} className="pi-entry-note">
+          <p key={name} className={css.entryNote}>
             已移除：{systemSectionLabels[name] ?? name}
           </p>
         ) : (
-          <details key={name} className="pi-session-details">
+          <details key={name} className={css.sessionDetails}>
             <summary>
               <ChevronIcon />
               <span>{systemSectionLabels[name] ?? name}</span>
@@ -561,12 +562,12 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
   }
   if (block.type === "thinking" && typeof block.thinking === "string") {
     return (
-      <details className="pi-session-details" data-kind="thinking">
+      <details className={css.sessionDetails} data-kind="thinking">
         <summary>
           <ChevronIcon />
           <span>思考过程</span>
         </summary>
-        <div className="pi-session-details-body">
+        <div className={css.sessionDetailsBody}>
           <Markdown text={block.thinking} />
         </div>
       </details>
@@ -574,7 +575,7 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
   }
   if (block.type === "toolCall") {
     return (
-      <details className="pi-session-details" data-kind="toolcall">
+      <details className={css.sessionDetails} data-kind="toolcall">
         <summary>
           <ChevronIcon />
           <span>
@@ -586,7 +587,7 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
     );
   }
   return (
-    <details className="pi-session-details" data-kind="raw">
+    <details className={css.sessionDetails} data-kind="raw">
       <summary>
         <ChevronIcon />
         <span>{block.type ?? "未知类型"}</span>
