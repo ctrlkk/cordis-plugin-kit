@@ -7,8 +7,15 @@ import { Hono } from "hono";
 import { createJsonConfig } from "json-config";
 import type { AgentTools, Workspace } from "message-contract";
 import { Type } from "typebox";
+import {
+  DOUBAO_TIMEOUT_MS,
+  DoubaoError,
+  type DoubaoVisualResult,
+  doubaoVisualSearch,
+  MAX_IMAGE_BYTES,
+} from "../../core/doubao.ts";
+import { renderSearchResult } from "../../core/render.ts";
 import { applyConfigInput, configDefaults, configInputSchema, configSchema, snapshotOf } from "./config.ts";
-import { DOUBAO_TIMEOUT_MS, DoubaoError, doubaoVisualSearch, MAX_IMAGE_BYTES } from "./doubao.ts";
 
 function requestSignal(abortSignal: AbortSignal | undefined, timeout: number) {
   const deadline = AbortSignal.timeout(timeout);
@@ -22,75 +29,20 @@ function failure(error: unknown, signal: AbortSignal): string {
 
 // ---------------------------------------------------------------- 工具结果结构
 
-type ToolMatch = {
-  page_url: string;
-  title: string;
-  site: string;
-  image_url?: string;
-  thumbnail_url?: string;
-  snippet?: string;
-  publish_time?: string;
-};
-
 type ToolResult =
   | { error: string }
-  | {
+  | (DoubaoVisualResult & {
       provider: "doubao_search";
       image_kind: "url" | "file";
       query: string;
-      total: number;
-      matches: ToolMatch[];
-    };
+    });
 
 function toolResult(result: ToolResult) {
-  return { content: [{ type: "text" as const, text: renderResult(result) }], details: result };
-}
-
-// ---------------------------------------------------------------- Markdown 渲染
-
-function markdownText(value: string): string {
-  return value.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replaceAll("\n", " ");
-}
-
-function markdownLink(label: string, url: string): string {
-  const text = markdownText(label);
-  const href = markdownText(url);
-  return href ? `[${text || href}](${href})` : text;
-}
-
-function renderResult(result: ToolResult): string {
-  if ("error" in result) {
-    return `## 以图搜图失败\n\n${result.error}`;
-  }
-  const source = result.image_kind === "url" ? "公网图片 URL" : "本地图片文件";
-  const lines = [
-    "## 以图搜图结果（豆包搜索）",
-    "",
-    `- 查询图片：${source}`,
-    ...(result.query ? [`- 辅助关键词：${markdownText(result.query)}`] : []),
-    `- 可返回总数：${result.total}（本次 ${result.matches.length} 条）`,
-  ];
-  if (result.matches.length === 0) {
-    return [
-      ...lines,
-      "",
-      "没有找到相似图片；豆包图搜图以视觉相似为主，换一张清晰度更高的图片或去掉辅助关键词重试。",
-    ].join("\n");
-  }
-  lines.push(
-    "",
-    ...result.matches.flatMap((match, index) => {
-      const title = markdownLink(match.title || match.page_url, match.page_url);
-      const details = [
-        match.site ? `站点：${match.site}` : undefined,
-        match.image_url ? `命中图片：${markdownLink("原图", match.image_url)}` : undefined,
-        match.publish_time ? `发布时间：${match.publish_time}` : undefined,
-        match.snippet ? `摘要：${markdownText(match.snippet)}` : undefined,
-      ].filter(Boolean);
-      return [`${index + 1}. ${title}`, ...details.map((detail) => `   - ${detail}`)];
-    }),
-  );
-  return lines.join("\n");
+  const text =
+    "error" in result
+      ? `## 以图搜图失败\n\n${result.error}`
+      : renderSearchResult(result, result.image_kind, result.query);
+  return { content: [{ type: "text" as const, text }], details: result };
 }
 
 // ---------------------------------------------------------------- 图片输入解析

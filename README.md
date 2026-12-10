@@ -91,6 +91,12 @@ pnpm start     # 单进程同时提供 WebUI 与 API，默认监听 5178
 
 启动后打开 <http://127.0.0.1:5178>，在「总览」页可以启用、停用、重载插件。
 
+## DeepSeek Harness 插件
+
+[Cordis 以图搜图](plugins/reverse-image-tools/dsh/README.md) 可以单独安装到 DSH Web，为会话提供相似图片和来源网页查询。DSH 插件与工作台共用豆包搜索实现；如果想把搜图接进 QQ / 微信，可以部署上面的工作台。
+
+[Cordis OneBot](plugins/onebot/dsh/README.md) 把 QQ 私聊和群聊接入 DSH 默认模型，能管理内置 SnowLuma 的启动，也可以直连已有的 OneBot 服务。获得 SnowLuma 书面授权后可启用自动下载和校验。
+
 ## 部署
 
 仓库自带 `ecosystem.config.cjs`，用 [PM2](https://pm2.keymetrics.io/) 托管：

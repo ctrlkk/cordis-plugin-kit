@@ -122,6 +122,22 @@ test("校验和不匹配不会留下半安装目录", async () => {
   expect(await readdir(parent)).toEqual([]);
 });
 
+test("即使发行元数据未提供校验和，也必须匹配本地固定值", async () => {
+  const parent = temporaryDirectory();
+  const archive = zipSync(zipFiles());
+  const expectedSha256 = createHash("sha256").update(archive).digest("hex");
+  const withoutDigest = releaseFetch(archive, "win32", { digest: null });
+  await downloadSnowLuma(join(parent, "verified"), { ...windows, expectedSha256, fetch: withoutDigest });
+  await expect(
+    downloadSnowLuma(join(parent, "invalid"), {
+      ...windows,
+      expectedSha256: "0".repeat(64),
+      fetch: withoutDigest,
+    }),
+  ).rejects.toThrow(/SHA-256/);
+  expect(await readdir(parent)).toEqual(["verified"]);
+});
+
 test.each([
   ["SymbolicLink", "link", "链接"],
   ["Link", "link", "链接"],

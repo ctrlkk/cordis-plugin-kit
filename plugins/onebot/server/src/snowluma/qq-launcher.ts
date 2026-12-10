@@ -114,8 +114,12 @@ async function readLinuxTable(ticks: number): Promise<ProcessTable> {
 }
 
 /** 仅启动明确配置的 QQ；不查找、不登录、不注入，也不结束进程。 */
-export async function launchQQ(options: { executable: string; signal?: AbortSignal }): Promise<QQLaunch> {
-  const { executable, signal } = options;
+export async function launchQQ(options: {
+  executable: string;
+  signal?: AbortSignal;
+  env?: NodeJS.ProcessEnv;
+}): Promise<QQLaunch> {
+  const { executable, signal, env } = options;
   signal?.throwIfAborted();
   const platform = process.platform;
   if (platform !== "win32" && platform !== "linux") throw new Error("启动 QQ 仅支持 Windows 和 Linux");
@@ -147,6 +151,7 @@ export async function launchQQ(options: { executable: string; signal?: AbortSign
   // 不传入 signal，避免 Node 在取消时结束 QQ；不调用 shell，也不传递登录参数。
   const child = spawn(executable, [], {
     cwd: paths.dirname(executable),
+    env,
     stdio: "ignore",
     shell: false,
     detached: true,

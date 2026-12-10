@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cordis OneBot",
+    "description": "将 QQ 私聊和群聊接入 DSH，可使用内置 SnowLuma 或外置 OneBot。",
+    "detail": "docs/DETAIL.md"
+  }
+}

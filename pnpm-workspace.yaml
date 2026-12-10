@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - plugins/*/client
+  - plugins/*/dsh
   - plugins/*/server
   - packages/*
 

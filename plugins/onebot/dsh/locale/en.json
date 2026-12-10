@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cordis OneBot",
+    "description": "Connect QQ chats to DSH through managed SnowLuma or an existing OneBot gateway.",
+    "detail": "docs/DETAIL.md"
+  }
+}

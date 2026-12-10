@@ -1,0 +1,47 @@
+{
+  "name": "dsh-cordis-image-search",
+  "version": "0.1.0",
+  "description": "Cordis Plugin Kit reverse image search for DeepSeek Harness",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ctrlkk/cordis-plugin-kit.git",
+    "directory": "plugins/reverse-image-tools/dsh"
+  },
+  "homepage": "https://github.com/ctrlkk/cordis-plugin-kit/tree/main/plugins/reverse-image-tools/dsh#readme",
+  "bugs": {
+    "url": "https://github.com/ctrlkk/cordis-plugin-kit/issues"
+  },
+  "keywords": ["dsh-plugin", "deepseek-harness", "reverse-image-search"],
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "0.2.2-rc.5"
+  },
+  "main": "./dist/index.js",
+  "exports": "./dist/index.js",
+  "files": ["dist", "cordis.patch.yml"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "pnpm typecheck && node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "pnpm build"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "esbuild": "^0.28.2"
+  }
+}

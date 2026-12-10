@@ -9,11 +9,9 @@ import { unzipSync } from "fflate";
 import { x as extractTar } from "tar";
 import { z } from "zod";
 import { noopLogger, type SnowLumaLogger } from "./logger.ts";
+import { DEFAULT_SNOWLUMA_REPO, DEFAULT_SNOWLUMA_VERSION } from "./release.ts";
 
-/** 管理 API 与原生资源以此发行版为兼容基线，不自动跟随最新版本。 */
-export const DEFAULT_SNOWLUMA_VERSION = "v2.4.2";
-/** 官方仓库已下架；默认使用仍提供同版本完整发行包的社区镜像。 */
-export const DEFAULT_SNOWLUMA_REPO = "https://github.com/TomyJan/SnowLuma";
+export { DEFAULT_SNOWLUMA_REPO, DEFAULT_SNOWLUMA_VERSION } from "./release.ts";
 
 const REPO_SLUG = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
 const GITHUB_REPO_URL =
@@ -77,6 +75,8 @@ export function assertSnowLumaInstallation(directory: string, options: SnowLumaP
 
 export interface DownloadSnowLumaOptions extends SnowLumaPlatformOptions {
   version?: string;
+  /** Optional local pin for the selected archive, independent of release metadata. */
+  expectedSha256?: string;
   /** 发行包来源仓库；默认 DEFAULT_SNOWLUMA_REPO。 */
   repo?: string;
   signal?: AbortSignal;
@@ -196,8 +196,12 @@ export async function downloadSnowLuma(targetDirectory: string, options: Downloa
   const asset = release.assets.find((entry) => entry.name === name);
   if (!asset) throw new Error(`发行版缺少资源: ${name}`);
   if (asset.size > archiveLimit) throw new Error("发行包下载大小超过限制");
-  const digest = asset.digest?.startsWith("sha256:") ? asset.digest.slice(7).toLowerCase() : undefined;
-  if (digest && !/^[a-f0-9]{64}$/.test(digest)) throw new Error("发行资源的 SHA-256 格式不正确");
+  const releaseDigest = asset.digest?.startsWith("sha256:") ? asset.digest.slice(7).toLowerCase() : undefined;
+  const digest = options.expectedSha256 ?? releaseDigest;
+  if (digest !== undefined && !/^[a-f0-9]{64}$/.test(digest)) throw new Error("发行资源的 SHA-256 格式不正确");
+  if (options.expectedSha256 && releaseDigest && options.expectedSha256 !== releaseDigest) {
+    throw new Error("发行资源的 SHA-256 与本地固定值不符");
+  }
   await mkdir(dirname(directory), { recursive: true });
   const temporary = await mkdtemp(join(dirname(directory), ".fatfish-snowluma-"));
   try {

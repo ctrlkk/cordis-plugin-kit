@@ -9,7 +9,7 @@ export interface SnowLumaTargetOptions {
   qqId?: string;
   launch?: Pick<QQLaunch, "getOwnedPids">;
   signal?: AbortSignal;
-  logger: Logger;
+  logger: Pick<Logger, "warn">;
 }
 
 function isUin(value: unknown): value is string {

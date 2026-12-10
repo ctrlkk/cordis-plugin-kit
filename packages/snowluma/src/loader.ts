@@ -21,6 +21,8 @@ export interface SnowLumaConfig {
   webuiPort?: number;
   /** 不提供时优先使用发行包内置 Node，否则使用当前 Node。 */
   nodePath?: string;
+  /** 子进程可继承的环境；缺省时沿用当前进程环境。 */
+  env?: NodeJS.ProcessEnv;
   /** 只有宿主运营者已阅读并同意协议后才能显式设置为 true。 */
   acceptEula?: boolean;
   acceptPrivacy?: boolean;
@@ -50,7 +52,7 @@ async function acquirePort(port = 0): Promise<number> {
 }
 
 function buildEnvironment(config: SnowLumaConfig, directory: string, port: number) {
-  const env = { ...process.env };
+  const env = { ...(config.env ?? process.env) };
   // 不继承宿主其他 SnowLuma 实例的端口、开发鉴权或协议确认状态。
   for (const key of Object.keys(env)) {
     if (key.startsWith("SNOWLUMA_")) delete env[key];

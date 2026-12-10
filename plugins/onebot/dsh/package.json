@@ -1,0 +1,74 @@
+{
+  "name": "dsh-cordis-onebot",
+  "version": "0.2.3",
+  "description": "OneBot QQ for DeepSeek Harness with opt-in SnowLuma download and launch",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ctrlkk/cordis-plugin-kit.git",
+    "directory": "plugins/onebot/dsh"
+  },
+  "homepage": "https://github.com/ctrlkk/cordis-plugin-kit/tree/main/plugins/onebot/dsh#readme",
+  "bugs": { "url": "https://github.com/ctrlkk/cordis-plugin-kit/issues" },
+  "keywords": ["dsh-plugin", "deepseek-harness", "onebot", "qq", "snowluma"],
+  "engines": { "node": ">=24.9.0", "dsh": "0.2.2-rc.5" },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": ["dist", "cordis.patch.yml", "locale/*.json", "docs/DETAIL.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-react",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "build": "pnpm typecheck && node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "tar": "^7.5.22",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-credentials": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-credentials": { "optional": true },
+    "@deepseek-ai/dsh-llm": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/cordis-plugin-loader": "~1.1.0",
+    "@deepseek-ai/dsh-agent-default-model": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-api-remotes": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-app-boot": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-credentials": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "@types/react": "^18.3.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "0.468.0",
+    "onebot": "workspace:*",
+    "snowluma": "workspace:*"
+  }
+}

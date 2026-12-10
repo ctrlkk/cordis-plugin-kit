@@ -24,7 +24,12 @@ export interface SnowLumaConnectionOptions {
   runtimeDir: string;
   /** 发行包来源仓库（GitHub 完整链接）；未配置时使用 snowluma 包的默认镜像。 */
   repo?: string;
-  logger: Logger;
+  expectedSha256?: string;
+  /** 缺省时沿用工作台自动下载行为；其他宿主可要求手动安装。 */
+  download?: boolean;
+  /** SnowLuma 与新启动的 QQ 可继承的环境。 */
+  childEnv?: NodeJS.ProcessEnv;
+  logger: Pick<Logger, "info" | "warn">;
   /** SnowLuma 管理页面就绪时回调（仅内置模式）。 */
   onWebUiReady?(webuiUrl: string): void;
   signal?: AbortSignal;
@@ -32,7 +37,10 @@ export interface SnowLumaConnectionOptions {
 
 /** 自动准备运行依赖；协议同意只读取显式配置，不在终端等待确认。 */
 export async function openSnowLumaConnection(
-  settings: SnowLumaSettings,
+  settings: Pick<
+    SnowLumaSettings,
+    "mode" | "ws_url" | "token" | "qq_mode" | "qq_id" | "accept_agreement" | "snowluma_repo"
+  >,
   options: SnowLumaConnectionOptions,
 ): Promise<SnowLumaConnection> {
   const { logger, signal } = options;
@@ -58,10 +66,14 @@ export async function openSnowLumaConnection(
   if ((mode !== "launch" || settings.qq_id !== undefined) && !validQqId) {
     throw new Error("请配置有效的 qq_id；只有 launch 模式允许省略账号并等待用户登录");
   }
-  logger.info("检查 SnowLuma 安装，缺少发行包时将自动下载", { event: "snowluma.ensure" });
+  const download = options.download ?? true;
+  logger.info(download ? "检查 SnowLuma 安装，缺少发行包时将自动下载" : "检查 SnowLuma 安装", {
+    event: "snowluma.ensure",
+  });
   await ensureSnowLuma(options.snowlumaDir, {
-    download: true,
+    download,
     ...(options.repo ? { repo: options.repo } : {}),
+    expectedSha256: options.expectedSha256,
     ...(signal ? { signal } : {}),
   });
   signal?.throwIfAborted();
@@ -78,6 +90,7 @@ export async function openSnowLumaConnection(
     // 单一同意开关同时覆盖 EULA 与隐私政策（SnowLuma 进程要求两个环境变量都存在）。
     acceptEula: settings.accept_agreement,
     acceptPrivacy: settings.accept_agreement,
+    env: options.childEnv,
     ...(signal ? { signal } : {}),
   };
   const onWebUiReady = (webuiUrl: string) => {
@@ -127,7 +140,7 @@ export async function openSnowLumaConnection(
     checkActive();
     onWebUiReady(instance.webuiUrl);
     if (mode === "launch") {
-      launched = await launchQQ({ executable: qqExecutable!, signal: instance.signal });
+      launched = await launchQQ({ executable: qqExecutable!, signal: instance.signal, env: options.childEnv });
       logger.info("已启动 QQ，请在 QQ 窗口完成登录", { event: "snowluma.qq.launched", pid: launched.pid });
     } else {
       logger.info("等待识别目标 QQ 账号的进程", { event: "snowluma.qq.wait", qqId: settings.qq_id });

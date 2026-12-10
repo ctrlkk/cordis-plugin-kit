@@ -109,20 +109,20 @@ function normalizeDocument(doc: DoubaoDocument): DoubaoMatch | undefined {
   if (!doc.Url && !doc.Title) return undefined;
   const image = doc.Snippet?.find((item) => item.Type === "image" && item.Image?.ImageUrl)?.Image;
   const text = doc.Snippet?.find((item) => item.Type === "text" && item.Text)?.Text?.trim();
-  return {
+  const match: DoubaoMatch = {
     page_url: doc.Url ?? "",
     title: doc.Title?.trim() ?? "",
     // HostInfo.Hostname 缺失时退回从落地页 URL 解析主机名。
     site: doc.HostInfo?.Hostname || hostFromUrl(doc.Url ?? ""),
-    image_url: image?.ImageUrl,
-    thumbnail_url:
-      image?.ThumbnailUrl?.Small ??
-      image?.ThumbnailUrl?.Medium ??
-      image?.ThumbnailUrl?.Tiny ??
-      image?.ThumbnailUrl?.Large,
-    snippet: text ? (text.length > 300 ? `${text.slice(0, 300)}…` : text) : undefined,
-    publish_time: parsePublishTime(doc.DocumentInfo?.PublishTime),
   };
+  const thumbnail = image?.ThumbnailUrl;
+  const thumbnailUrl = thumbnail?.Small ?? thumbnail?.Medium ?? thumbnail?.Tiny ?? thumbnail?.Large;
+  const publishTime = parsePublishTime(doc.DocumentInfo?.PublishTime);
+  if (typeof image?.ImageUrl === "string") match.image_url = image.ImageUrl;
+  if (typeof thumbnailUrl === "string") match.thumbnail_url = thumbnailUrl;
+  if (text) match.snippet = text.length > 300 ? `${text.slice(0, 300)}…` : text;
+  if (publishTime !== undefined) match.publish_time = publishTime;
+  return match;
 }
 
 export async function doubaoVisualSearch(
