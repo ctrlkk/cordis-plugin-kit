@@ -8,6 +8,7 @@
     "build": "pnpm typecheck && pnpm --filter cordis-server plugin:client pi-sessions"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.14.33",
     "cordis-plugin-sdk": "workspace:*",
     "marked": "^18.1.2",
     "react": "^19.2.8"

@@ -12,9 +12,9 @@ import {
   ToastProvider,
   useToast,
 } from "cordis-plugin-sdk/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionDetail, SessionEntryPayload, SessionSummary, SessionsSnapshot } from "../../../shared/types.ts";
-import { Markdown } from "../markdown.tsx";
+import { Markdown, MarkdownSourceDialog } from "../markdown.tsx";
 import {
   type ContentBlock,
   contentBlocks,
@@ -32,9 +32,18 @@ import {
   usageParts,
 } from "../session-format.ts";
 import css from "../style.module.css?plugin";
+import { VirtualRows } from "./virtual-rows.tsx";
 
-/** 时间线默认渲染的条目数；超出部分按需追加，避免长会话首屏卡顿。 */
-const TIMELINE_STEP = 60;
+interface TimelineItem {
+  entry: SessionEntryPayload;
+  message: PiMessage | null;
+  role: string;
+}
+
+const sessionKey = (session: SessionSummary) => session.file;
+const estimateSessionSize = () => 96;
+const timelineKey = ({ entry }: TimelineItem) => entry.line;
+const estimateEntrySize = ({ entry }: TimelineItem) => (entry.data.type === "message" ? 160 : 40);
 
 export function SessionsPage({ apiBase, meta, navigate }: SlotProps) {
   return (
@@ -57,6 +66,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
   const [sortKey, setSortKey] = useState<SortKey>("recent");
   /** 打开详情的请求序号：丢弃过期的响应，避免快速连点时旧结果覆盖新结果。 */
   const detailRequest = useRef(0);
+  const lastOpenedFile = useRef<string | null>(null);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -98,7 +108,8 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
       const data = await response.json();
       if (!response.ok) throw new Error((data as { error?: string }).error ?? "保存设置失败。");
       setSnapshot(data as SessionsSnapshot);
-      setDetail(null);
+      closeDetail();
+      lastOpenedFile.current = null;
       toast({ title: "会话目录已更新", tone: "ok" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存设置失败。");
@@ -115,7 +126,12 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
       const response = await fetch(`${apiBase}/session/${encodeURIComponent(summary.file)}`);
       const data = await response.json();
       if (!response.ok) throw new Error((data as { error?: string }).error ?? "读取会话文件失败。");
-      if (request === detailRequest.current) setDetail(data as SessionDetail);
+      if (request === detailRequest.current) {
+        lastOpenedFile.current = summary.file;
+        // 在时间线挂载前移动页面，让虚拟列表从详情顶部计算可见范围。
+        window.scrollTo({ top: 0, behavior: "instant" });
+        setDetail(data as SessionDetail);
+      }
     } catch (err) {
       if (request === detailRequest.current) {
         setDetailError(err instanceof Error ? err.message : "读取会话文件失败。");
@@ -134,7 +150,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
 
   const sessions = snapshot?.sessions ?? [];
 
-  const visibleSessions = useMemo(() => {
+  const sortedSessions = useMemo(() => {
     const sorted = [...sessions];
     sorted.sort((a, b) => {
       switch (sortKey) {
@@ -176,7 +192,7 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
         />
         <section className="plugin-page" aria-label="Pi 会话详情">
           {detailError && <Alert tone="fail">{detailError}</Alert>}
-          {/* key 让切换会话时整棵子树重建，筛选与分页状态自然回到初始值。 */}
+          {/* 切换会话时重置筛选和折叠状态。 */}
           <SessionDetailView key={detail.summary.file} detail={detail} />
         </section>
       </>
@@ -258,9 +274,14 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
                 : "请检查上方会话目录是否正确。"}
             </EmptyState>
           )}
-          <ul className={css.sessionList}>
-            {visibleSessions.map((session) => (
-              <li key={session.file}>
+          {sortedSessions.length > 0 && (
+            <VirtualRows
+              items={sortedSessions}
+              itemKey={sessionKey}
+              estimateSize={estimateSessionSize}
+              label="会话列表"
+              initialIndex={sortedSessions.findIndex((session) => session.file === lastOpenedFile.current)}
+              renderItem={(session) => (
                 <button
                   type="button"
                   className={css.sessionCard}
@@ -284,9 +305,9 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
                     {session.cwd && <span className={css.sessionCwd}>{session.cwd}</span>}
                   </span>
                 </button>
-              </li>
-            ))}
-          </ul>
+              )}
+            />
+          )}
         </div>
 
         {detailLoading && (
@@ -303,12 +324,15 @@ function SessionsPageBody({ apiBase, meta, navigate }: Pick<SlotProps, "apiBase"
 function SessionDetailView({ detail }: { detail: SessionDetail }) {
   const { summary, entries, brokenLines } = detail;
   const [roleFilter, setRoleFilter] = useState("all");
-  const [visibleCount, setVisibleCount] = useState(TIMELINE_STEP);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const expanded = useRef(new Set<string>());
 
-  /** 筛选条件变化后回到首屏窗口，否则会停在一个空白的中间位置。 */
   function changeRoleFilter(value: string) {
+    const timeline = timelineRef.current;
+    if (timeline && timeline.getBoundingClientRect().top < 0) {
+      timeline.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     setRoleFilter(value);
-    setVisibleCount(TIMELINE_STEP);
   }
 
   /** 预先算好每条记录的角色，过滤时不必重复解析。 */
@@ -351,7 +375,6 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
     return options;
   }, [classified.length, roleCounts]);
 
-  const shown = filtered.slice(0, visibleCount);
   const usageTotals = useMemo(() => {
     const total = { input: 0, output: 0, cacheRead: 0, totalTokens: 0 };
     for (const { message } of classified) {
@@ -424,32 +447,36 @@ function SessionDetailView({ detail }: { detail: SessionDetail }) {
         </Alert>
       )}
 
-      <div className={`${css.toolbar} ${css.toolbarSticky}`}>
-        <span className={css.sort}>
-          <Select value={roleFilter} onValueChange={changeRoleFilter} options={roleOptions} placeholder="按角色筛选" />
-        </span>
-        <span className={css.toolbarStat}>
-          {roleFilter === "all" ? `共 ${entries.length} 条记录` : `匹配 ${filtered.length} / ${entries.length}`}
-        </span>
+      <div ref={timelineRef}>
+        <div className={`${css.toolbar} ${css.toolbarSticky}`}>
+          <span className={css.sort}>
+            <Select
+              value={roleFilter}
+              onValueChange={changeRoleFilter}
+              options={roleOptions}
+              placeholder="按角色筛选"
+            />
+          </span>
+          <span className={css.toolbarStat}>
+            {roleFilter === "all" ? `共 ${entries.length} 条记录` : `匹配 ${filtered.length} / ${entries.length}`}
+          </span>
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState title="没有匹配的记录">调整角色筛选后再试。</EmptyState>
+        ) : (
+          <VirtualRows
+            key={roleFilter}
+            items={filtered}
+            itemKey={timelineKey}
+            estimateSize={estimateEntrySize}
+            label="会话时间线"
+            renderItem={({ entry, message }) => (
+              <EntryRow entry={entry} message={message} expanded={expanded.current} />
+            )}
+          />
+        )}
       </div>
-
-      {filtered.length === 0 ? (
-        <EmptyState title="没有匹配的记录">调整角色筛选后再试。</EmptyState>
-      ) : (
-        <div className={css.timeline}>
-          {shown.map((item) => (
-            <EntryRow key={item.entry.line} entry={item.entry} message={item.message} />
-          ))}
-        </div>
-      )}
-
-      {visibleCount < filtered.length && (
-        <div className={css.loadMore}>
-          <Button variant="secondary" onClick={() => setVisibleCount((count) => count + TIMELINE_STEP)}>
-            加载更多（已显示 {shown.length} / {filtered.length}）
-          </Button>
-        </div>
-      )}
     </>
   );
 }
@@ -474,16 +501,50 @@ function ChevronIcon() {
   );
 }
 
-function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiMessage | null }) {
+interface EntryDetailsProps {
+  id: string;
+  expanded: Set<string>;
+  kind?: string;
+  children: ReactNode;
+}
+
+function EntryDetails({ id, expanded, kind, children }: EntryDetailsProps) {
+  const [open, setOpen] = useState(() => expanded.has(id));
+  return (
+    <details
+      className={css.sessionDetails}
+      data-kind={kind}
+      open={open}
+      onToggle={(event) => {
+        const isOpen = event.currentTarget.open;
+        if (isOpen) expanded.add(id);
+        else expanded.delete(id);
+        setOpen(isOpen);
+      }}
+    >
+      {children}
+    </details>
+  );
+}
+
+const EntryRow = memo(function EntryRow({
+  entry,
+  message,
+  expanded,
+}: {
+  entry: SessionEntryPayload;
+  message: PiMessage | null;
+  expanded: Set<string>;
+}) {
   const { data } = entry;
   const timestamp = typeof data.timestamp === "string" ? data.timestamp : "";
   if (data.type === "message") {
-    return <MessageEntry line={entry.line} timestamp={timestamp} message={message} />;
+    return <MessageEntry line={entry.line} timestamp={timestamp} message={message} expanded={expanded} />;
   }
   const label = typeLabels[String(data.type)] ?? String(data.type);
   return (
     <div className={`${css.entry} ${css.entryMeta}`}>
-      <details className={css.sessionDetails} data-kind="meta">
+      <EntryDetails id={`${entry.line}:meta`} expanded={expanded} kind="meta">
         <summary>
           <span className={css.entryHead}>
             <span className={css.entryRole}>{label}</span>
@@ -493,12 +554,22 @@ function EntryRow({ entry, message }: { entry: SessionEntryPayload; message: PiM
           <ChevronIcon />
         </summary>
         <pre>{JSON.stringify(data, null, 2)}</pre>
-      </details>
+      </EntryDetails>
     </div>
   );
-}
+});
 
-function MessageEntry({ line, timestamp, message }: { line: number; timestamp: string; message: PiMessage | null }) {
+function MessageEntry({
+  line,
+  timestamp,
+  message,
+  expanded,
+}: {
+  line: number;
+  timestamp: string;
+  message: PiMessage | null;
+  expanded: Set<string>;
+}) {
   if (!message) {
     return (
       <div className={css.entry}>
@@ -511,6 +582,7 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
     );
   }
   const role = message.role ?? "unknown";
+  const roleLabel = roleLabels[role] ?? role;
   const blocks = contentBlocks(message);
   const usage = usageParts(message.usage);
   const model = [message.provider, message.model].filter(Boolean).join("/");
@@ -518,10 +590,11 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
   return (
     <div className={css.entry} data-role={role}>
       <div className={css.entryHead}>
-        <span className={css.entryRole}>{roleLabels[role] ?? role}</span>
+        <span className={css.entryRole}>{roleLabel}</span>
         {model && <span className={css.entryModel}>{model}</span>}
         <span className={css.entryLine}>行 {line}</span>
         {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
+        <MarkdownSourceDialog blocks={blocks} role={roleLabel} line={line} />
       </div>
       {usage.length > 0 && (
         <div className={css.usage}>
@@ -534,8 +607,12 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
       )}
       {message.errorMessage && <p className={css.entryError}>出错：{message.errorMessage}</p>}
       {blocks.map((block, index) => (
-        // 同一消息内可能出现多个同类型块，用「类型 + 序号」保证 key 稳定且唯一。
-        <ContentBlockView key={`${block.type ?? "unknown"}-${index}`} block={block} />
+        <ContentBlockView
+          key={`${block.type ?? "unknown"}-${index}`}
+          block={block}
+          id={`${line}:block:${index}`}
+          expanded={expanded}
+        />
       ))}
       {sections.map(([name, section]) =>
         section === null ? (
@@ -543,26 +620,26 @@ function MessageEntry({ line, timestamp, message }: { line: number; timestamp: s
             已移除：{systemSectionLabels[name] ?? name}
           </p>
         ) : (
-          <details key={name} className={css.sessionDetails}>
+          <EntryDetails key={name} id={`${line}:section:${name}`} expanded={expanded}>
             <summary>
               <ChevronIcon />
               <span>{systemSectionLabels[name] ?? name}</span>
             </summary>
             <pre>{section}</pre>
-          </details>
+          </EntryDetails>
         ),
       )}
     </div>
   );
 }
 
-function ContentBlockView({ block }: { block: ContentBlock }) {
+function ContentBlockView({ block, id, expanded }: { block: ContentBlock; id: string; expanded: Set<string> }) {
   if (block.type === "text" && typeof block.text === "string") {
     return <Markdown text={block.text} />;
   }
   if (block.type === "thinking" && typeof block.thinking === "string") {
     return (
-      <details className={css.sessionDetails} data-kind="thinking">
+      <EntryDetails id={id} expanded={expanded} kind="thinking">
         <summary>
           <ChevronIcon />
           <span>思考过程</span>
@@ -570,12 +647,12 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
         <div className={css.sessionDetailsBody}>
           <Markdown text={block.thinking} />
         </div>
-      </details>
+      </EntryDetails>
     );
   }
   if (block.type === "toolCall") {
     return (
-      <details className={css.sessionDetails} data-kind="toolcall">
+      <EntryDetails id={id} expanded={expanded} kind="toolcall">
         <summary>
           <ChevronIcon />
           <span>
@@ -583,16 +660,16 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
           </span>
         </summary>
         <pre>{JSON.stringify(block.arguments ?? {}, null, 2)}</pre>
-      </details>
+      </EntryDetails>
     );
   }
   return (
-    <details className={css.sessionDetails} data-kind="raw">
+    <EntryDetails id={id} expanded={expanded} kind="raw">
       <summary>
         <ChevronIcon />
         <span>{block.type ?? "未知类型"}</span>
       </summary>
       <pre>{JSON.stringify(block, null, 2)}</pre>
-    </details>
+    </EntryDetails>
   );
 }

@@ -1,5 +1,7 @@
+import { Button, Dialog } from "cordis-plugin-sdk/ui";
 import { Marked } from "marked";
 import { useMemo } from "react";
+import type { ContentBlock } from "./session-format.ts";
 import css from "./style.module.css?plugin";
 
 /** HTML 转义：marked 默认放行原始 HTML，会话内容不可信，必须自己挡掉。 */
@@ -72,4 +74,49 @@ export function Markdown({ text }: { text: string }) {
   // 内容已在上方完成转义与协议白名单过滤，这里可以安全地交给浏览器。
   // biome-ignore lint/security/noDangerouslySetInnerHtml: 渲染前已转义并过滤危险协议
   return <div className={css.md} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+export function MarkdownSourceDialog({ blocks, role, line }: { blocks: ContentBlock[]; role: string; line: number }) {
+  const sources = blocks.flatMap((block, index) => {
+    if (block.type === "text" && typeof block.text === "string" && block.text.length > 0) {
+      return [{ index, label: "正文", text: block.text }];
+    }
+    if (block.type === "thinking" && typeof block.thinking === "string" && block.thinking.length > 0) {
+      return [{ index, label: "思考过程", text: block.thinking }];
+    }
+    return [];
+  });
+  if (sources.length === 0) return null;
+
+  return (
+    <Dialog
+      title="Markdown 原文"
+      description={`${role} · 第 ${line} 行`}
+      trigger={
+        <Button
+          variant="secondary"
+          className={css.markdownSourceTrigger}
+          aria-label={`查看 Markdown 原文：${role}，第 ${line} 行`}
+        >
+          Markdown 原文
+        </Button>
+      }
+    >
+      <section
+        className={css.markdownSource}
+        aria-label="Markdown 内容"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: 让键盘用户可以聚焦并滚动原文。
+        tabIndex={0}
+      >
+        {sources.map(({ index, label, text }) => (
+          <div key={index} className={css.markdownSourceBlock}>
+            <h3>{sources.length > 1 ? `${label} · 内容块 ${index + 1}` : label}</h3>
+            <pre>
+              <code>{text}</code>
+            </pre>
+          </div>
+        ))}
+      </section>
+    </Dialog>
+  );
 }
