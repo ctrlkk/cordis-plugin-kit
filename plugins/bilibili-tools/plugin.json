@@ -1,0 +1,5 @@
+{
+  "id": "bilibili-tools",
+  "name": "哔哩哔哩工具",
+  "description": "为 Agent 提供 bilibili_search（视频搜索）、bilibili_video（视频详情与分 P）、bilibili_popular（热门推荐）、bilibili_subtitle（带时间戳的字幕）、bilibili_download（视频下载）与 bilibili_download_cover（封面下载）。可在 WebUI 使用 B 站 App 扫码授权或手动配置 SESSDATA。"
+}
